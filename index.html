@@ -4160,6 +4160,9 @@ async function getBuilderReceiptData(){
     if(synced !== null) currentRound.amount_per_flat = synced;
   }
 
+  // Which flats each month was actually billed for = flats the builder paid for in that round
+  // (collections) + flats still pending. Past months must keep THEIR unsold flats, not today's.
+  const {data:builderCols} = await sb.from('collections').select('flat_no, purpose, amount').like('purpose','Builder Maintenance - %');
   const roundStatuses = [];
   for(const round of rounds){
     const {data:dues} = await sb.from('v_dues_summary').select('flat_no, pending_amount').eq('round_name', round.round_name).gt('pending_amount', 0);
@@ -4172,6 +4175,7 @@ async function getBuilderReceiptData(){
       endDateDisplay: rEnd,
       pendingFlats,
       totalPending: pendingFlats.reduce((s,f)=>s+f.amount,0),
+      billedFlats: Array.from(new Set([...(builderCols||[]).filter(c=>c.purpose===round.round_name).map(c=>c.flat_no), ...pendingFlats.map(f=>f.flat_no)])).sort((a,b)=>a-b),
     });
   }
 
@@ -4186,27 +4190,28 @@ async function renderBuilderReceiptTab(box){
     return;
   }
   box.innerHTML = data.roundStatuses.map(r=>{
+    const flatCount = (r.billedFlats && r.billedFlats.length) ? r.billedFlats.length : data.unsoldCount;
     const monthLabel = `${fmtDate(r.startDate)} થી ${fmtDate(r.endDateDisplay)}`;
-    const paidCount = data.unsoldCount - r.pendingFlats.length;
+    const paidCount = flatCount - r.pendingFlats.length;
     // Once every Unsold flat's payment is recorded, "Per Flat Amount" (the
     // RATE used, not an amount still owed) sitting next to "0 Pending" and
     // "₹0 Total Pending" reads as if money is still due. Show a clear
     // fully-paid summary instead of that stat grid in that case.
-    const fullyPaid = data.unsoldCount > 0 && r.pendingFlats.length === 0;
+    const fullyPaid = flatCount > 0 && r.pendingFlats.length === 0;
     return `
     <div class="card">
       <h3>🏗️ ${monthLabel}</h3>
       <p class="config-note" style="margin-top:-6px">રાઉન્ડ: "${r.roundName}".</p>
       ${fullyPaid ? `
       <div class="grid-stats grid-stats-2col" style="margin-top:10px;">
-        <div class="stat stat-good"><div class="num mono">${data.unsoldCount}</div><div class="lbl">ફ્લેટ્સ — બધાનું પેમેન્ટ મળી ગયું</div></div>
-        <div class="stat stat-good"><div class="num mono">${fmtMoney(r.amountPerFlat * data.unsoldCount)}</div><div class="lbl">કુલ મળ્યું (@ ${fmtMoney(r.amountPerFlat)}/ફ્લેટ)</div></div>
+        <div class="stat stat-good"><div class="num mono">${flatCount}</div><div class="lbl">ફ્લેટ્સ — બધાનું પેમેન્ટ મળી ગયું</div></div>
+        <div class="stat stat-good"><div class="num mono">${fmtMoney(r.amountPerFlat * flatCount)}</div><div class="lbl">કુલ મળ્યું (@ ${fmtMoney(r.amountPerFlat)}/ફ્લેટ)</div></div>
       </div>
-      <p class="config-note" style="margin-top:8px; margin-bottom:0;">✅ ${monthLabel} ના ${data.unsoldCount} Unsold ફ્લેટ્સની આખી મેન્ટેનન્સ રકમ Builder પાસેથી મળી ગઈ છે. કોઈ પણ રસીદ બાકી નથી.</p>
+      <p class="config-note" style="margin-top:8px; margin-bottom:0;">✅ ${monthLabel} ના ${flatCount} Unsold ફ્લેટ્સની આખી મેન્ટેનન્સ રકમ Builder પાસેથી મળી ગઈ છે. કોઈ પણ રસીદ બાકી નથી.</p>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
         <button class="primary" onclick="downloadMonthPdfBuilderReceipts('${r.roundName}', true)">📄 Month PDF (A4) — Preview / Download</button>
       </div>
-      <p class="config-note" style="margin-top:6px; margin-bottom:0;">પેમેન્ટ મળી ગયું હોય તો પણ આ મહિનાની બધી ${data.unsoldCount} રસીદો (એ જ રસીદ નંબર સાથે) એક A4 PDF માં ડાઉનલોડ કરી શકો છો.</p>
+      <p class="config-note" style="margin-top:6px; margin-bottom:0;">પેમેન્ટ મળી ગયું હોય તો પણ આ મહિનાની બધી ${flatCount} રસીદો (એ જ રસીદ નંબર સાથે) એક A4 PDF માં ડાઉનલોડ કરી શકો છો.</p>
       ` : `
       <div class="grid-stats grid-stats-2col" style="margin-top:10px;">
         <div class="stat stat-warning"><div class="num mono">${r.pendingFlats.length}</div><div class="lbl">Baaki (Pending) Flats</div></div>
@@ -4477,7 +4482,7 @@ async function downloadMonthPdfBuilderReceipts(roundName, allFlats){
   const r0 = builderReceiptCache.roundStatuses.find(x=>x.roundName===roundName);
   if(!r0) return;
   const r = allFlats
-    ? {...r0, pendingFlats: (builderReceiptCache.unsoldFlatNos||[]).map(n=>({flat_no:n, amount:r0.amountPerFlat}))}
+    ? {...r0, pendingFlats: ((r0.billedFlats && r0.billedFlats.length) ? r0.billedFlats : (builderReceiptCache.unsoldFlatNos||[])).map(n=>({flat_no:n, amount:r0.amountPerFlat}))}
     : r0;
   if(!r.pendingFlats.length){ alert('Koi Unsold flat nahi mila.'); return; }
   await runBusy(async ()=>{
