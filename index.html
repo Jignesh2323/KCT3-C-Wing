@@ -702,7 +702,7 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
 .card.solar-card h3{color:#b45309;}
 .contact-row{flex-wrap:nowrap !important;}
 .contact-row > span:nth-child(2){flex:1 1 0 !important; min-width:0;}
-.contact-row .btn{flex:0 0 auto; padding:8px 10px; font-size:13px;}
+.contact-row .btn{flex:0 0 auto; padding:5px 9px; font-size:12.5px; min-height:0;}
 .contact-row{box-shadow:inset 0 1px 0 var(--hl-soft), 0 4px 10px -6px rgba(var(--sh-rgb),.3);}
 .contact-row .contact-icon{box-shadow:inset 0 1px 0 var(--hl), 0 3px 6px -2px rgba(var(--sh-rgb),.3);}
 
@@ -1413,8 +1413,8 @@ const LAST_TAB_KEY = 'cwing_last_tab';
 const AUTOFILL_AMOUNT_KEY = 'cwing_autofill_amount';
 // Bump the suffix whenever the Dashboard layout changes, so a phone
 // doesn't flash the old layout from its saved copy on the next open.
-const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v7';
-const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v7';
+const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v8';
+const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v8';
 try{ ['','_v2','_v3'].forEach(v=>{ localStorage.removeItem('cwing_dash_cache_locked'+v); localStorage.removeItem('cwing_dash_cache_unlocked'+v); }); }catch(e){}
 
 function getTheme(){ return localStorage.getItem(THEME_KEY) || 'auto'; }
@@ -2087,12 +2087,12 @@ async function renderDashboardTab(box){
     </div>
     ${(contacts && contacts.length) ? `<div class="card">
       <h3>📞 જરૂરી નંબરો</h3>
-      <p class="config-note" style="margin-top:-6px">કોઈ પણ સર્વિસ/કામ માટે સીધા નંબર પર દબાવીને ફોન કરો.</p>
-      ${contacts.map((c,i)=>{ const col = CONTACT_COLORS[i % CONTACT_COLORS.length]; return `<div class="flat-entry contact-row" style="background:${col}14; border:1px solid ${col}40; border-left:5px solid ${col}; border-radius:12px; padding:10px 12px; margin-bottom:8px; gap:10px;">
-        <span class="contact-icon" style="width:40px; height:40px; flex-shrink:0; border-radius:50%; background:${col}26; display:flex; align-items:center; justify-content:center; font-size:21px;">${contactIcon(c.service_name)}</span>
+      <p class="config-note" style="margin-top:-6px; margin-bottom:6px;">કોઈ પણ સર્વિસ/કામ માટે સીધા નંબર પર દબાવીને ફોન કરો.</p>
+      ${contacts.map((c,i)=>{ const col = CONTACT_COLORS[i % CONTACT_COLORS.length]; return `<div class="flat-entry contact-row" style="background:${col}14; border:1px solid ${col}40; border-left:5px solid ${col}; border-radius:10px; padding:5px 8px; margin-bottom:5px; gap:8px; border-left-width:4px;">
+        <span class="contact-icon" style="width:30px; height:30px; flex-shrink:0; border-radius:50%; background:${col}26; display:flex; align-items:center; justify-content:center; font-size:16px;">${contactIcon(c.service_name)}</span>
         <span style="flex:1 1 120px; min-width:0;">
-          <div style="font-weight:700; color:${col};">${c.service_name}</div>
-          ${c.person_name?`<div class="config-note" style="margin:0;">${c.person_name}</div>`:''}
+          <div style="font-weight:700; color:${col}; font-size:13.5px; line-height:1.25;">${c.service_name}</div>
+          ${c.person_name?`<div class="config-note" style="margin:0; font-size:12px; line-height:1.2;">${c.person_name}</div>`:''}
         </span>
         ${c.mobile_no ? `<a href="tel:${c.mobile_no.replace(/\s/g,'')}" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px; font-weight:800; white-space:nowrap; border-color:${col}; color:${col};">📞 ${fmtContactMobile(c.mobile_no)}</a>` : ''}
       </div>`; }).join('')}
