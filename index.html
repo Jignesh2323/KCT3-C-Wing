@@ -1277,17 +1277,15 @@ function solarInfoCardHtml(){
         '5 વર્ષ સિસ્ટમ મેન્ટેનન્સ વોરંટી',
         '30 વર્ષ પેનલ પાવર આઉટપુટ વોરંટી (વધુમાં વધુ 20% ઘટાડો)',
         '10 વર્ષ ઇન્વર્ટર વોરંટી',
-        'પેમેન્ટ: ઓર્ડર વખતે 20%, કામ શરૂ થતાં પહેલાં 80%',
+        '12 વર્ષ સોલાર પેનલ ડિફેક્ટ (ખામી) વોરંટી',
       ])}</ul>
     </details>
     <details style="text-align:left;">
       <summary style="cursor:pointer; font-weight:700; padding:6px 0;">⚠️ ધ્યાન રાખવાની બાબતો</summary>
       <ul style="padding-left:18px; margin:6px 0;">${li([
-        'DGVCL મીટર માટે ELCB / MCB આપણે (સોસાયટી / ફ્લેટ ધારક) આપવાનું છે.',
-        'DISCOM ના Strengthening / Shifting ચાર્જ અલગથી લાગશે.',
+        'મીટર માટે ELCB / MCB સોલાર કંપની આપશે — આપણે (સોસાયટી / ફ્લેટ ધારક) આપવાનું નથી.',
+        'પર્સનલ અને કોમન બંનેમાં Torrent (DISCOM) સોલાર મીટર ચાર્જ સામેલ છે — અલગથી આપવાનો નથી.',
         'સરકારી સબસિડી મોડી આવે તો કંપની જવાબદાર નથી.',
-        'પર્સનલ સોલાર માટે પહેલાં ટેરેસ પર મેટલ શીટ લગાવવી પડશે.',
-        'કોટેશન 15 દિવસ માટે માન્ય (કોમન: 04/12/2026, પર્સનલ: 02/12/2026).',
       ])}</ul>
     </details>
     <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
@@ -1413,8 +1411,8 @@ const LAST_TAB_KEY = 'cwing_last_tab';
 const AUTOFILL_AMOUNT_KEY = 'cwing_autofill_amount';
 // Bump the suffix whenever the Dashboard layout changes, so a phone
 // doesn't flash the old layout from its saved copy on the next open.
-const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v8';
-const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v8';
+const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v9';
+const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v9';
 try{ ['','_v2','_v3'].forEach(v=>{ localStorage.removeItem('cwing_dash_cache_locked'+v); localStorage.removeItem('cwing_dash_cache_unlocked'+v); }); }catch(e){}
 
 function getTheme(){ return localStorage.getItem(THEME_KEY) || 'auto'; }
