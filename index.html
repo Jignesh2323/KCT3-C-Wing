@@ -1234,6 +1234,57 @@ async function syncBuilderRoundRate(roundName, livePerFlat, allowAnonWrite){
 /* Society bank details card -- Dashboard, unlocked only. The details live
    in the Supabase table bank_details (RLS: signed-in only), NOT in this
    file: the repo is public on GitHub. Tap a value to copy it. */
+/* Solar project info (Soulshine quotations, Dec 2026) -- public, so every
+   member can read the warranty / terms and find whom to call. */
+function solarInfoCardHtml(){
+  const li = a => a.map(x=>`<li style="margin:3px 0;">${x}</li>`).join('');
+  return `<div class="card">
+    <h3>☀️ સોલાર પ્રોજેક્ટ (Soulshine Solar)</h3>
+    <details style="text-align:left;">
+      <summary style="cursor:pointer; font-weight:700; padding:6px 0;">🏢 કોમન સોલાર — 8.52 KWp</summary>
+      <ul style="padding-left:18px; margin:6px 0;">${li([
+        'Waaree TOPCON 710 Wp પેનલ × 12, Deye 8 KW ઇન્વર્ટર',
+        'કુલ ₹4,66,079 (મીટર ચાર્જ ₹30,000 સહિત) − સબસિડી ₹1,53,360 = <b>₹3,12,719</b>',
+        'અંદાજે 1,107 યુનિટ / મહિને',
+        'હાલ 47 ફ્લેટ પાસેથી <b>₹6,660</b> / ફ્લેટ. Unsold ફ્લેટ (102, 103, 104, 703, 1002) વેચાય ત્યારે તેમના ₹6,660 કોમન મેન્ટેનન્સમાં જશે.',
+      ])}</ul>
+    </details>
+    <details style="text-align:left;">
+      <summary style="cursor:pointer; font-weight:700; padding:6px 0;">🏠 પર્સનલ સોલાર — 2.13 KWp (ફ્લેટ દીઠ)</summary>
+      <ul style="padding-left:18px; margin:6px 0;">${li([
+        'Waaree TOPCON 710 Wp પેનલ × 3, 2.2 KW ઇન્વર્ટર (Deye / X-watt / Solaryaan)',
+        'કુલ ₹1,23,290 (મીટર ચાર્જ ₹5,300 સહિત) − સબસિડી (કેન્દ્ર ₹62,340 ખાતામાં + રાજ્ય ₹31,950) = <b>₹29,000</b>',
+        'અંદાજે 277 યુનિટ / મહિને',
+        'એડવાન્સ ₹10,000 લેવાયા છે, બાકી ₹19,000 પછી.',
+        'રજીસ્ટ્રેશન માટે: લાઇટ બિલ, આધાર કાર્ડ, PAN કાર્ડ, કેન્સલ ચેક, ઈમેલ ID',
+      ])}</ul>
+    </details>
+    <details style="text-align:left;">
+      <summary style="cursor:pointer; font-weight:700; padding:6px 0;">📜 વોરંટી અને શરતો</summary>
+      <ul style="padding-left:18px; margin:6px 0;">${li([
+        '5 વર્ષ સિસ્ટમ મેન્ટેનન્સ વોરંટી',
+        '30 વર્ષ પેનલ પાવર આઉટપુટ વોરંટી (વધુમાં વધુ 20% ઘટાડો)',
+        '10 વર્ષ ઇન્વર્ટર વોરંટી',
+        'પેમેન્ટ: ઓર્ડર વખતે 20%, કામ શરૂ થતાં પહેલાં 80%',
+      ])}</ul>
+    </details>
+    <details style="text-align:left;">
+      <summary style="cursor:pointer; font-weight:700; padding:6px 0;">⚠️ ધ્યાન રાખવાની બાબતો</summary>
+      <ul style="padding-left:18px; margin:6px 0;">${li([
+        'DGVCL મીટર માટે ELCB / MCB આપણે (સોસાયટી / ફ્લેટ ધારક) આપવાનું છે.',
+        'DISCOM ના Strengthening / Shifting ચાર્જ અલગથી લાગશે.',
+        'સરકારી સબસિડી મોડી આવે તો કંપની જવાબદાર નથી.',
+        'પર્સનલ સોલાર માટે પહેલાં ટેરેસ પર મેટલ શીટ લગાવવી પડશે.',
+        'કોટેશન 15 દિવસ માટે માન્ય (કોમન: 04/12/2026, પર્સનલ: 02/12/2026).',
+      ])}</ul>
+    </details>
+    <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+      <a class="btn" style="text-decoration:none;" href="tel:+919998030396">📞 અર્જુન પંડવ (Executive) — 99980 30396</a>
+      <a class="btn" style="text-decoration:none;" href="tel:+919913895893">📞 Soulshine ઓફિસ — 99138 95893</a>
+    </div>
+    <p class="config-note" style="margin:8px 0 0;">📍 301, અક્ષર પેલેસ, સ્વામિનારાયણ નગર, લલિતા ચોકડી, કતારગામ, સુરત • ✉️ epc.soulshine@gmail.com</p>
+  </div>`;
+}
 let bankDetailsText = '';
 async function renderBankCard(){
   const slot = document.getElementById('bank-card-slot');
@@ -1350,8 +1401,8 @@ const LAST_TAB_KEY = 'cwing_last_tab';
 const AUTOFILL_AMOUNT_KEY = 'cwing_autofill_amount';
 // Bump the suffix whenever the Dashboard layout changes, so a phone
 // doesn't flash the old layout from its saved copy on the next open.
-const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v4';
-const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v4';
+const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v5';
+const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v5';
 try{ ['','_v2','_v3'].forEach(v=>{ localStorage.removeItem('cwing_dash_cache_locked'+v); localStorage.removeItem('cwing_dash_cache_unlocked'+v); }); }catch(e){}
 
 function getTheme(){ return localStorage.getItem(THEME_KEY) || 'auto'; }
@@ -2011,6 +2062,7 @@ async function renderDashboardTab(box){
         ${c.mobile_no ? `<a href="tel:${c.mobile_no.replace(/\s/g,'')}" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px; font-weight:800; white-space:nowrap; border-color:${col}; color:${col};">📞 ${fmtContactMobile(c.mobile_no)}</a>` : ''}
       </div>`; }).join('')}
     </div>` : ''}
+    ${solarInfoCardHtml()}
     <div class="card">
       <h3>📊 Reports</h3>
       <p class="config-note" style="margin-top:-6px">Collections/Expenses નો ડેટા Excel માં ખોલવા માટે CSV ડાઉનલોડ કરો, અથવા આખો રિપોર્ટ PDF બનાવવા માટે Print બટન દબાવો (browser "Save as PDF" ઓપ્શન આપશે).</p>
