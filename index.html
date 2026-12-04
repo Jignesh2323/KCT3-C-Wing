@@ -1170,7 +1170,8 @@ function flatBadgeColor(flatNo){
    category "Solar Payment"; cash deposited to bank for solar = Fund Transfer
    whose remarks contain "Solar". */
 const SOLAR_EXPENSE_CATEGORY = 'Solar Payment';
-const isSolarCollection = c => /solar/i.test((c && c.purpose) || '');
+// Exception: a late joiner's "Joining Common Solar Share" goes to common maintenance (society money).
+const isSolarCollection = c => /solar/i.test((c && c.purpose) || '') && !/^Joining/i.test((c && c.purpose) || '');
 const isSolarExpense = e => !!e && e.category === SOLAR_EXPENSE_CATEGORY;
 const isSolarTransfer = t => /solar/i.test((t && t.remarks) || '');
 const COMMON_EXPENSE_CATEGORIES = ['Security','Housekeeping','Electricity','Water','Lift Maintenance','Repair & Maintenance','Gardening','Pest Control','Admin/Stationery','KIRAN 3 Society Expense'];
@@ -2166,11 +2167,12 @@ async function calcJoining(){
   const flatNos = Array.from(document.querySelectorAll('.join-flat-cb:checked')).map(x=>Number(x.value));
   if(!flatNos.length){ box.innerHTML = `<div class="msg error">ફ્લેટ પસંદ કરો.</div>`; return; }
   box.innerHTML = 'Loading...';
-  const [{data:col, error:e1}, {data:exp, error:e2}, {data:k3, error:e3}, {data:fl, error:e4}] = await Promise.all([
+  const [{data:col, error:e1}, {data:exp, error:e2}, {data:k3, error:e3}, {data:fl, error:e4}, {data:solarRounds}] = await Promise.all([
     sb.from('collections').select('amount, purpose'),
     sb.from('expenses').select('amount, category'),
     sb.from('kiran3_income').select('amount, kind'),
     sb.from('v_flats').select('flat_no, status'),
+    sb.from('charges').select('round_name, amount_per_flat').like('round_name','Common Solar%').order('date_started',{ascending:false}).limit(1),
   ]);
   if(e1||e2||e3||e4){ box.innerHTML = `<div class="msg error">${friendlyDbError(e1||e2||e3||e4)}</div>`; return; }
   // Same figures as the Dashboard: Total Balance = all collections - real expenses
@@ -2188,14 +2190,20 @@ async function calcJoining(){
   const now = new Date();
   const asOn = fmtDate(now.toISOString().slice(0,10));
   const roundName = `Joining Share - ${flatNos.join(',')} (${EN_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear()})`;
+  // Common solar: unsold flats were left out when it was collected; a new owner pays the same
+  // per-flat share (editable later in Charges), and it goes to common maintenance.
+  const solarRound = solarRounds && solarRounds[0];
+  const solarShare = solarRound ? Number(solarRound.amount_per_flat||0) : 0;
+  const solarRoundName = `Joining Common Solar Share - ${flatNos.join(',')} (${EN_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear()})`;
   joinCalc = {flatNos, totalBalance, k3All, k3Share, fund, soldCount, share, extra, totalRounded, asOn, roundName,
-    extraMonth: Number(extraInp.dataset.month), extraYear: Number(extraInp.dataset.year)};
+    extraMonth: Number(extraInp.dataset.month), extraYear: Number(extraInp.dataset.year), solarShare, solarRoundName, solarSource: solarRound ? solarRound.round_name : ''};
   box.innerHTML = `<div class="flat-entry" style="display:block; margin-top:12px; padding:12px; line-height:1.8; text-align:left;">
       <div>⚖️ C-Wing Total Balance: <b class="mono">${fmtMoney(totalBalance)}</b></div>
       <div>🏢 KIRAN 3 ભાગ (${fmtMoney(k3All)} ÷ 4): <b class="mono">${fmtMoney(k3Share)}</b></div>
       <div>💰 કુલ ફંડ ${fmtMoney(fund)} ÷ ${soldCount} Sold ફ્લેટ = <b class="mono">${fmtMoney(share)}</b></div>
       ${extra ? `<div>📅 ${GU_MONTHS[joinCalc.extraMonth-1]} મેન્ટેનન્સ: <b class="mono">${fmtMoney(extra)}</b></div>` : ''}
       <div style="font-size:18px; margin-top:4px;">👉 જોડાણ રકમ / ફ્લેટ: <b class="mono">₹${totalRounded.toLocaleString('en-IN')}</b></div>
+      ${solarShare ? `<div>☀️ કોમન સોલાર ભાગ: <b class="mono">${fmtMoney(solarShare)}</b> <span class="config-note">(અલગ રાઉન્ડ, પછી Charges માં બદલી શકાય)</span></div>` : ''}
       <p class="config-note" style="margin:6px 0 0;">ફ્લેટ ${flatNos.join(', ')} • નવો રાઉન્ડ: "${roundName}"</p>
     </div>
     <div style="display:flex; justify-content:center; margin-top:10px;">
@@ -2223,6 +2231,13 @@ async function confirmJoining(){
     const {error:ie} = await sb.from('charges').insert({round_name: c.roundName, amount_per_flat: c.totalRounded,
       applies_to: 'All Flats', date_started: new Date().toISOString().slice(0,10), remarks, only_flats: c.flatNos});
     if(ie) throw ie;
+    if(c.solarShare > 0){
+      const {error:se} = await sb.from('charges').insert({round_name: c.solarRoundName, amount_per_flat: c.solarShare,
+        applies_to: 'All Flats', date_started: new Date().toISOString().slice(0,10),
+        remarks: `Common solar share (same as ${c.solarSource}) - goes to common maintenance. Edit amount here if the final solar cost changes.`,
+        only_flats: c.flatNos});
+      if(se) throw se;
+    }
     const {error:fe} = await sb.from('flats').update({status_override: 'Sold'}).in('flat_no', c.flatNos);
     if(fe) throw fe;
     const {data:dues} = await sb.from('v_dues_summary').select('flat_no, round_name, pending_amount').in('flat_no', c.flatNos).gt('pending_amount', 0);
@@ -2275,8 +2290,10 @@ function buildJoinMessage(c, dues, person){
   }
   others.forEach(d=>{
     const pigeon = /pigeon/i.test(d.round_name);
-    L.push(`*${GU_DIGITS[n++] || n}) ${pigeon ? 'પીજન નેટ (કબૂતર જાળી)' : d.round_name}* = *${m(d.pending_amount)}*`);
+    const solar = /common solar/i.test(d.round_name);
+    L.push(`*${GU_DIGITS[n++] || n}) ${pigeon ? 'પીજન નેટ (કબૂતર જાળી)' : solar ? 'કોમન સોલાર (8.52 KW) ભાગ' : d.round_name}* = *${m(d.pending_amount)}*`);
     if(pigeon) L.push('_(બધા ફ્લેટ પાસેથી લીધેલ છે)_');
+    if(solar) L.push('_(બધા ફ્લેટ પાસેથી લીધેલ છે; આ રકમ કોમન મેન્ટેનન્સમાં જમા થશે)_');
     L.push('');
     parts.push(m(d.pending_amount));
   });
@@ -2546,7 +2563,7 @@ async function renderCollectionsTab(box){
         <div class="field"><label>Date</label><input id="c_date" type="date"></div>
         <div class="field"><label>Amount</label><input id="c_amount" type="number"></div>
         <div class="field"><label>Mode</label>
-          <select id="c_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option></select>
+          <select id="c_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Direct to Solar Co.</option></select>
         </div>
         <div class="field"><label>Remarks</label><input id="c_remarks"></div>
         <div class="field" style="flex:0"><button class="primary" onclick="addCollection()">Add</button></div>
@@ -2797,7 +2814,17 @@ async function addCollection(){
       remarks: document.getElementById('c_remarks').value || null,
     };
     const {error} = await sb.from('collections').insert(payload);
-    if(error) alert(friendlyDbError(error)); else refreshTab();
+    if(error){ alert(friendlyDbError(error)); return; }
+    // Flat owner paid the solar company straight into ITS bank: the money never reaches the
+    // society, so record the matching solar payment too -- the flat's dues clear and the
+    // Solar Fund stays correct (in + out = 0).
+    if(payload.mode === 'Direct to Solar Co.'){
+      const {error:ee} = await sb.from('expenses').insert({expense_date: payload.collection_date, category: SOLAR_EXPENSE_CATEGORY,
+        amount: payload.amount, mode: payload.mode, paid_to: 'Soulshine Solar',
+        description: `C-${flatNo} એ સીધા સોલાર કંપનીના બેંકમાં ભર્યા (${purpose})`});
+      if(ee) alert('Collection save thayu, pan Solar Payment expense nahi banyo: ' + friendlyDbError(ee));
+    }
+    refreshTab();
   });
 }
 async function bulkBuilderPayment(){
@@ -2988,7 +3015,7 @@ async function renderExpensesTab(box){
         <div class="field"><label>Amount</label><input id="e_amount" type="number"></div>
         <div class="field"><label>Paid To</label><input id="e_paidto"></div>
         <div class="field"><label>Mode</label>
-          <select id="e_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option></select>
+          <select id="e_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Direct to Solar Co.</option></select>
         </div>
         <div class="field"><label>Bill Photos (optional — multiple select kar sakte ho)</label><input id="e_bill" type="file" accept="image/*" multiple><div id="e_bill_current" class="config-note"></div></div>
         <div class="field" style="flex:0"><button class="primary" onclick="addExpense()">Save</button></div>
