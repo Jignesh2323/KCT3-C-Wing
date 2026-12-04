@@ -2497,8 +2497,10 @@ async function renderCollectionsTab(box){
   chargesCache = charges || [];
   flatsListCache = flats || [];
   pendingFlatsByRoundCache = {};
+  pendingAmountCache = {};
   (pending||[]).forEach(r=>{
     (pendingFlatsByRoundCache[r.round_name] = pendingFlatsByRoundCache[r.round_name] || []).push(r.flat_no);
+    pendingAmountCache[r.round_name+'|'+r.flat_no] = Number(r.pending_amount||0);
   });
   // Unsold flats are builder-owned -- their collections are the builder's
   // maintenance payment, not a resident's, so the "payment received"
@@ -2748,6 +2750,7 @@ function filterCollectionsTable(){
   document.getElementById('collections-tbody').innerHTML = collectionsRowsHtml(list, kiran3IncomeCache);
   renderPendingFlatsForRound();
 }
+let pendingAmountCache = {};
 function renderPendingFlatsForRound(){
   const purpose = document.getElementById('coll_purpose_filter')?.value;
   const box = document.getElementById('pending_flats_by_round_box');
@@ -2758,14 +2761,24 @@ function renderPendingFlatsForRound(){
     box.innerHTML = `<p class="config-note" style="margin-top:6px">✅ "${purpose}" નું બધાનું કલેક્શન આવી ગયું છે.</p>`;
     return;
   }
-  const items = pendingFlatNos.map(fn=>{
+  // Split flats that paid part of it (e.g. solar advance) from flats that paid nothing yet,
+  // and show how much each one still owes.
+  const full = Number((chargesCache.find(c=>c.round_name===purpose)||{}).amount_per_flat||0);
+  const owed = fn => pendingAmountCache[purpose+'|'+fn] || 0;
+  const chip = fn=>{
     const f = flatsListCache.find(x=>x.flat_no===fn);
     return `<span style="display:inline-flex; align-items:center; gap:5px; background:var(--paper-dark); border-radius:999px; padding:3px 12px 3px 3px; font-size:12px; font-weight:600;">
-      <span class="pill flat-chip" style="background:${flatBadgeColor(fn)}; margin:0;">${fn}</span>${f?.owner_name||''}
+      <span class="pill flat-chip" style="background:${flatBadgeColor(fn)}; margin:0;">${fn}</span>${f?.owner_name||''} <span class="mono" style="opacity:.8;">${fmtMoney(owed(fn))}</span>
     </span>`;
-  }).join('');
-  box.innerHTML = `<p class="config-note" style="margin-top:6px; font-weight:700;">🔸 "${purpose}" — ${pendingFlatNos.length} ફ્લેટનું કલેક્શન બાકી છે:</p>
-    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">${items}</div>`;
+  };
+  const partial = pendingFlatNos.filter(fn=>full && owed(fn) < full - 0.005);
+  const none = pendingFlatNos.filter(fn=>!partial.includes(fn));
+  const total = pendingFlatNos.reduce((s,fn)=>s+owed(fn),0);
+  const group = (title, arr)=> arr.length ? `<p class="config-note" style="margin-top:8px; font-weight:700;">${title}</p>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">${arr.map(chip).join('')}</div>` : '';
+  box.innerHTML = `<p class="config-note" style="margin-top:6px; font-weight:700;">🔸 "${purpose}" — કુલ બાકી ${fmtMoney(total)} (${pendingFlatNos.length} ફ્લેટ)</p>
+    ${group(`🟡 ${partial.length} ફ્લેટે અમુક રકમ ભરી છે — બાકી રકમ:`, partial)}
+    ${group(`🔴 ${none.length} ફ્લેટે હજુ કંઈ ભર્યું નથી:`, none)}`;
 }
 async function searchFlatPayments(){
   const flatNo = document.getElementById('pay_search_flat').value.trim();
