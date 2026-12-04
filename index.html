@@ -2172,7 +2172,7 @@ async function calcJoining(){
     sb.from('expenses').select('amount, category'),
     sb.from('kiran3_income').select('amount, kind'),
     sb.from('v_flats').select('flat_no, status'),
-    sb.from('charges').select('round_name, amount_per_flat').like('round_name','Common Solar%').order('date_started',{ascending:false}).limit(1),
+    sb.from('charges').select('round_name, amount_per_flat, exclude_flats').like('round_name','Common Solar%').order('date_started',{ascending:false}).limit(1),
   ]);
   if(e1||e2||e3||e4){ box.innerHTML = `<div class="msg error">${friendlyDbError(e1||e2||e3||e4)}</div>`; return; }
   // Same figures as the Dashboard: Total Balance = all collections - real expenses
@@ -2193,17 +2193,19 @@ async function calcJoining(){
   // Common solar: unsold flats were left out when it was collected; a new owner pays the same
   // per-flat share (editable later in Charges), and it goes to common maintenance.
   const solarRound = solarRounds && solarRounds[0];
-  const solarShare = solarRound ? Number(solarRound.amount_per_flat||0) : 0;
-  const solarRoundName = `Joining Common Solar Share - ${flatNos.join(',')} (${EN_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear()})`;
+  // Only flats that were left out of the common solar round owe it (e.g. 1302 already pays it there).
+  const solarFlats = solarRound ? flatNos.filter(f=>(solarRound.exclude_flats||[]).includes(f)) : [];
+  const solarShare = solarFlats.length ? Number(solarRound.amount_per_flat||0) : 0;
+  const solarRoundName = `Joining Common Solar Share - ${solarFlats.join(',')} (${EN_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear()})`;
   joinCalc = {flatNos, totalBalance, k3All, k3Share, fund, soldCount, share, extra, totalRounded, asOn, roundName,
-    extraMonth: Number(extraInp.dataset.month), extraYear: Number(extraInp.dataset.year), solarShare, solarRoundName, solarSource: solarRound ? solarRound.round_name : ''};
+    extraMonth: Number(extraInp.dataset.month), extraYear: Number(extraInp.dataset.year), solarShare, solarFlats, solarRoundName, solarSource: solarRound ? solarRound.round_name : ''};
   box.innerHTML = `<div class="flat-entry" style="display:block; margin-top:12px; padding:12px; line-height:1.8; text-align:left;">
       <div>⚖️ C-Wing Total Balance: <b class="mono">${fmtMoney(totalBalance)}</b></div>
       <div>🏢 KIRAN 3 ભાગ (${fmtMoney(k3All)} ÷ 4): <b class="mono">${fmtMoney(k3Share)}</b></div>
       <div>💰 કુલ ફંડ ${fmtMoney(fund)} ÷ ${soldCount} Sold ફ્લેટ = <b class="mono">${fmtMoney(share)}</b></div>
       ${extra ? `<div>📅 ${GU_MONTHS[joinCalc.extraMonth-1]} મેન્ટેનન્સ: <b class="mono">${fmtMoney(extra)}</b></div>` : ''}
       <div style="font-size:18px; margin-top:4px;">👉 જોડાણ રકમ / ફ્લેટ: <b class="mono">₹${totalRounded.toLocaleString('en-IN')}</b></div>
-      ${solarShare ? `<div>☀️ કોમન સોલાર ભાગ: <b class="mono">${fmtMoney(solarShare)}</b> <span class="config-note">(અલગ રાઉન્ડ, પછી Charges માં બદલી શકાય)</span></div>` : ''}
+      ${solarShare ? `<div>☀️ કોમન સોલાર ભાગ (${solarFlats.join(', ')}): <b class="mono">${fmtMoney(solarShare)}</b> <span class="config-note">(અલગ રાઉન્ડ, પછી Charges માં બદલી શકાય)</span></div>` : ''}
       <p class="config-note" style="margin:6px 0 0;">ફ્લેટ ${flatNos.join(', ')} • નવો રાઉન્ડ: "${roundName}"</p>
     </div>
     <div style="display:flex; justify-content:center; margin-top:10px;">
@@ -2235,7 +2237,7 @@ async function confirmJoining(){
       const {error:se} = await sb.from('charges').insert({round_name: c.solarRoundName, amount_per_flat: c.solarShare,
         applies_to: 'All Flats', date_started: new Date().toISOString().slice(0,10),
         remarks: `Common solar share (same as ${c.solarSource}) - goes to common maintenance. Edit amount here if the final solar cost changes.`,
-        only_flats: c.flatNos});
+        only_flats: c.solarFlats});
       if(se) throw se;
     }
     const {error:fe} = await sb.from('flats').update({status_override: 'Sold'}).in('flat_no', c.flatNos);
@@ -2707,9 +2709,10 @@ function collectionsRowsHtml(list, k3list){
     }
     const pc = purposeColor(c.purpose);
     const msg = `🙏 નમસ્તે ${c.flats?.owner_name||''},\n\nઆપનું *Flat ${c.flat_no}* નું પેમેન્ટ સફળતાપૂર્વક સ્વીકારવામાં આવ્યું છે ✅\n\n💰 રકમ: ${fmtMoney(c.amount)} (${c.mode})\n🧾 હેતુ: "${c.purpose||''}"\n📅 તારીખ: ${fmtDate(c.collection_date)}\n\nઆપના સમયસર સહયોગ બદલ હાર્દિક આભાર 🙏🏻\n\n🏢 *C-Wing Society Maintenance*`;
-    // Unsold flats belong to the builder, not a resident -- no
-    // "your payment was received" WhatsApp for those entries.
-    const link = unsoldFlatNoSetCache.has(c.flat_no) ? null : waLink(c.flats?.contact_no, msg);
+    // Builder's maintenance payments have no resident to thank -- no WhatsApp for those.
+    // An owner of a still-"Unsold" flat (builder pays maintenance, e.g. 1302) who pays
+    // something himself (solar etc.) does get the receipt message.
+    const link = (/^Builder Maintenance/.test(c.purpose||'') || (unsoldFlatNoSetCache.has(c.flat_no) && !c.flats?.owner_name)) ? null : waLink(c.flats?.contact_no, msg);
     const waKey = `collection:${c.id}`;
     const pillId = `coll-wa-${c.id}`;
     return `<div class="flat-entry" style="flex-direction:column; align-items:stretch; gap:6px;">
@@ -3566,10 +3569,15 @@ async function renderDuesTab(box){
     </div>` : ''}
     ${!flatNos.length ? `<div class="card"><p class="empty">હજુ કોઈ ચાર્જ રાઉન્ડ સેટ નથી — "Charges" ટેબમાં એક ઉમેરો.</p></div>` : duesByFloorHtml(flatNos, byFlat, roundNames)}`;
 }
+// Builder Maintenance rounds are paid by the builder, never asked from the owner.
+function ownerDueRounds(f, roundNames){
+  return roundNames.filter(r=>Number(f.perRound[r]||0)>0 && !/^Builder Maintenance/.test(r));
+}
+function ownerDueTotal(f, roundNames){ return ownerDueRounds(f, roundNames).reduce((s,r)=>s+Number(f.perRound[r]||0),0); }
 function duesReminderMsg(flatNo, f, roundNames){
-  const lines = roundNames.filter(r=>Number(f.perRound[r]||0)>0)
+  const lines = ownerDueRounds(f, roundNames)
     .map(r=>`🧾 ${r}: ${fmtMoney(f.perRound[r])}`).join('\n');
-  return `🙏 નમસ્તે ${f.owner_name||''},\n\nઆપની *Flat ${flatNo}* માટે મેન્ટેનન્સની નીચે મુજબ રકમ બાકી છે:\n\n💰 કુલ બાકી રકમ: ${fmtMoney(f.total)}\n${lines?lines+'\n':''}\nકૃપા કરી વહેલી તકે ચુકવણી કરવા વિનંતી છે 🙏🏻\n\n🏢 *C-Wing Society Maintenance*`;
+  return `🙏 નમસ્તે ${f.owner_name||''},\n\nઆપની *Flat ${flatNo}* માટે મેન્ટેનન્સની નીચે મુજબ રકમ બાકી છે:\n\n💰 કુલ બાકી રકમ: ${fmtMoney(ownerDueTotal(f, roundNames))}\n${lines?lines+'\n':''}\nકૃપા કરી વહેલી તકે ચુકવણી કરવા વિનંતી છે 🙏🏻\n\n🏢 *C-Wing Society Maintenance*`;
 }
 function duesByFloorHtml(flatNos, byFlat, roundNames){
   const groups = {};
@@ -3587,7 +3595,7 @@ function duesByFloorHtml(flatNos, byFlat, roundNames){
         const f = byFlat[fn];
         const breakdown = roundNames.filter(r=>Number(f.perRound[r]||0)>0)
           .map(r=>`<span class="config-note" style="margin:0;">${r}: ${fmtMoney(f.perRound[r])}</span>`).join('');
-        const link = (f.total>0 && f.owner_name) ? waLink(f.contact_no, duesReminderMsg(fn, f, roundNames)) : null;
+        const link = (ownerDueTotal(f, roundNames)>0 && f.owner_name) ? waLink(f.contact_no, duesReminderMsg(fn, f, roundNames)) : null;
         const waKey = `dues:${fn}:${Math.round(f.total)}`;
         const pillId = `dues-wa-${fn}`;
         if(link) duesReminderLinks[fn] = {flatNo:fn, link, waKey, pillId};
