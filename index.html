@@ -698,6 +698,8 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
    number (CERA's toll-free "1800 258 5500") pushed its button onto a
    second line and made that row twice as tall as the rest; now the name
    column shrinks and wraps its own text instead. */
+.card.solar-card{border-top:4px solid #f59e0b; background-image:linear-gradient(180deg, rgba(245,158,11,.14), rgba(245,158,11,0) 120px);}
+.card.solar-card h3{color:#b45309;}
 .contact-row{flex-wrap:nowrap !important;}
 .contact-row > span:nth-child(2){flex:1 1 0 !important; min-width:0;}
 .contact-row .btn{flex:0 0 auto; padding:8px 10px; font-size:13px;}
@@ -1411,8 +1413,8 @@ const LAST_TAB_KEY = 'cwing_last_tab';
 const AUTOFILL_AMOUNT_KEY = 'cwing_autofill_amount';
 // Bump the suffix whenever the Dashboard layout changes, so a phone
 // doesn't flash the old layout from its saved copy on the next open.
-const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v6';
-const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v6';
+const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v7';
+const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v7';
 try{ ['','_v2','_v3'].forEach(v=>{ localStorage.removeItem('cwing_dash_cache_locked'+v); localStorage.removeItem('cwing_dash_cache_unlocked'+v); }); }catch(e){}
 
 function getTheme(){ return localStorage.getItem(THEME_KEY) || 'auto'; }
@@ -2041,7 +2043,7 @@ async function renderDashboardTab(box){
   const kiran3Balance = (kiran3IncomeTotal - kiran3ExpenseTotal) / 4;
   const totalCollectedReal = (allCollections||[]).reduce((s,c)=>s+Number(c.amount||0),0);
   box.innerHTML = `
-    <div class="card"><h3>Summary</h3>
+    <div class="card"><h3>🏢 C-Wing Maintenance</h3>
       <div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat stat-neutral"><div class="num mono">${fmtMoney(cashInHand + bankBalance)}</div><div class="lbl"><span class="lbl-icon">⚖️</span>Total Balance</div></div>
         ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(totalCollectedReal)}</div><div class="lbl"><span class="lbl-icon">📥</span>Collected</div></div>
@@ -2052,14 +2054,6 @@ async function renderDashboardTab(box){
       ${kiran3HasEntries ? `<div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat ${kiran3Balance>=0?'stat-good':'stat-bad'}"><div class="num mono">${kiran3Balance>=0?'+':'−'}${fmtMoney(Math.abs(kiran3Balance))}</div><div class="lbl"><span class="lbl-icon">🏢</span>KIRAN 3 Common Balance</div></div>
       </div>` : ''}
-      ${hasSolar ? `<div class="grid-stats" style="margin-bottom:10px;">
-        <div class="stat stat-info"><div class="num mono">${fmtMoney(solarCash + solarBank)}</div><div class="lbl"><span class="lbl-icon">☀️</span>Solar Fund (અલગ)</div></div>
-        <div class="stat stat-cash"><div class="num mono">${fmtMoney(solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Solar Cash</div></div>
-        <div class="stat stat-bank"><div class="num mono">${fmtMoney(solarBank)}</div><div class="lbl"><span class="lbl-icon">🏦</span>Solar Bank</div></div>
-        ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(solarCollected)}</div><div class="lbl"><span class="lbl-icon">📥</span>Solar Collected</div></div>
-        <div class="stat stat-bad"><div class="num mono">${fmtMoney(solarPaid)}</div><div class="lbl"><span class="lbl-icon">📤</span>Solar ને આપ્યા</div></div>` : ''}
-      </div>
-      <p class="config-note" style="margin:-4px 0 10px;">☀️ સોલારના પૈસા સોસાયટીના બેલેન્સમાં ગણાતા નથી — ફક્ત સોલાર કંપનીને આપવા માટે અલગ રાખ્યા છે.</p>` : ''}
       <div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat stat-info"><div class="num mono">${s?.total_flats??'-'}</div><div class="lbl"><span class="lbl-icon">🏢</span>Total Flats</div></div>
         <div class="stat stat-warning"><div class="num mono">${s?.unsold_flats??'-'}</div><div class="lbl"><span class="lbl-icon">🔑</span>Unsold Flats</div></div>
@@ -2071,6 +2065,16 @@ async function renderDashboardTab(box){
       </div>
       <p class="config-note" style="margin-top:10px">રોકડ હાથમાં = રોકડ જમા − રોકડ ખર્ચ. બેંક બેલેન્સ = બાકીનું બધું (UPI/બેંક ટ્રાન્સફર/ચેક) જમા − ખર્ચ ભેગું.</p>
     </div>
+    ${hasSolar ? `<div class="card solar-card"><h3>☀️ Solar Fund</h3>
+      <div class="grid-stats" style="margin-bottom:10px;">
+        <div class="stat stat-info"><div class="num mono">${fmtMoney(solarCash + solarBank)}</div><div class="lbl"><span class="lbl-icon">☀️</span>Solar Fund (અલગ)</div></div>
+        <div class="stat stat-cash"><div class="num mono">${fmtMoney(solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Solar Cash</div></div>
+        <div class="stat stat-bank"><div class="num mono">${fmtMoney(solarBank)}</div><div class="lbl"><span class="lbl-icon">🏦</span>Solar Bank</div></div>
+        ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(solarCollected)}</div><div class="lbl"><span class="lbl-icon">📥</span>Solar Collected</div></div>
+        <div class="stat stat-bad"><div class="num mono">${fmtMoney(solarPaid)}</div><div class="lbl"><span class="lbl-icon">📤</span>Solar ને આપ્યા</div></div>` : ''}
+      </div>
+      <p class="config-note" style="margin:0;">☀️ સોલારના પૈસા સોસાયટીના બેલેન્સમાં ગણાતા નથી — ફક્ત સોલાર કંપનીને આપવા માટે અલગ રાખ્યા છે.</p>
+    </div>` : ''}
     ${unlocked ? `<div id="bank-card-slot"></div>` : ``}
     <div class="card">
       <h3>Monthly Common Expense Split</h3>
