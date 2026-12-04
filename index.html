@@ -1164,6 +1164,15 @@ function flatBadgeColor(flatNo){
 }
 
 /* ---- Monthly Common Expense Split ---- */
+/* Solar money is a separate fund: collected from flats only to pay the solar
+   vendor. It must NOT show in society Cash/Bank/Total Balance. Solar
+   collections = purpose containing "Solar"; solar payments = expense
+   category "Solar Payment"; cash deposited to bank for solar = Fund Transfer
+   whose remarks contain "Solar". */
+const SOLAR_EXPENSE_CATEGORY = 'Solar Payment';
+const isSolarCollection = c => /solar/i.test((c && c.purpose) || '');
+const isSolarExpense = e => !!e && e.category === SOLAR_EXPENSE_CATEGORY;
+const isSolarTransfer = t => /solar/i.test((t && t.remarks) || '');
 const COMMON_EXPENSE_CATEGORIES = ['Security','Housekeeping','Electricity','Water','Lift Maintenance','Repair & Maintenance','Gardening','Pest Control','Admin/Stationery','KIRAN 3 Society Expense'];
 const TOTAL_FLATS_FIXED = 52;
 const BUILDER_WHATSAPP_NUMBER = "9825651157";
@@ -1401,8 +1410,8 @@ const LAST_TAB_KEY = 'cwing_last_tab';
 const AUTOFILL_AMOUNT_KEY = 'cwing_autofill_amount';
 // Bump the suffix whenever the Dashboard layout changes, so a phone
 // doesn't flash the old layout from its saved copy on the next open.
-const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v5';
-const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v5';
+const DASH_CACHE_LOCKED_KEY = 'cwing_dash_cache_locked_v6';
+const DASH_CACHE_UNLOCKED_KEY = 'cwing_dash_cache_unlocked_v6';
 try{ ['','_v2','_v3'].forEach(v=>{ localStorage.removeItem('cwing_dash_cache_locked'+v); localStorage.removeItem('cwing_dash_cache_unlocked'+v); }); }catch(e){}
 
 function getTheme(){ return localStorage.getItem(THEME_KEY) || 'auto'; }
@@ -1957,9 +1966,9 @@ async function renderDashboardTab(box){
   const results = await Promise.all([
     sb.from('v_dashboard_summary').select('*').maybeSingle(),
     sb.from('v_expense_by_category').select('*'),
-    sb.from('fund_transfers').select('amount'),
+    sb.from('fund_transfers').select('amount, remarks'),
     sb.from('expenses').select('amount, mode, category'),
-    sb.from('collections').select('amount, mode'),
+    sb.from('collections').select('amount, mode, purpose'),
     sb.from('service_contacts').select('*').order('sort_order').order('id'),
     sb.from('kiran3_income').select('amount, kind'),
     sb.from('expenses').select('expense_date').in('category', COMMON_EXPENSE_CATEGORIES).order('expense_date',{ascending:false}).limit(1),
@@ -1974,7 +1983,20 @@ async function renderDashboardTab(box){
     if(cachedHtml) box.insertAdjacentHTML('afterbegin', note); else box.innerHTML = note;
     return;
   }
-  const [{data:s}, {data:byCat}, {data:transfers}, {data:allExpenses}, {data:allCollections}, {data:contacts}, {data:k3income}, {data:latestCommon}] = results;
+  const [{data:s}, {data:byCat}, {data:transfersAll}, {data:allExpensesAll}, {data:allCollectionsAll}, {data:contacts}, {data:k3income}, {data:latestCommon}] = results;
+  // Split off the separate Solar fund before any society figure is computed.
+  const transfers = (transfersAll||[]).filter(t=>!isSolarTransfer(t));
+  const allExpenses = (allExpensesAll||[]).filter(e=>!isSolarExpense(e));
+  const allCollections = (allCollectionsAll||[]).filter(c=>!isSolarCollection(c));
+  const solarCols = (allCollectionsAll||[]).filter(isSolarCollection);
+  const solarExps = (allExpensesAll||[]).filter(isSolarExpense);
+  const solarTr = (transfersAll||[]).filter(isSolarTransfer).reduce((t,x)=>t+Number(x.amount||0),0);
+  const isCashMode = m => (m||'').toLowerCase()==='cash';
+  const sumAmt = (a, f) => a.filter(f).reduce((t,x)=>t+Number(x.amount||0),0);
+  const solarCollected = sumAmt(solarCols, ()=>true), solarPaid = sumAmt(solarExps, ()=>true);
+  const solarCash = sumAmt(solarCols, x=>isCashMode(x.mode)) - sumAmt(solarExps, x=>isCashMode(x.mode)) - solarTr;
+  const solarBank = sumAmt(solarCols, x=>!isCashMode(x.mode)) - sumAmt(solarExps, x=>!isCashMode(x.mode)) + solarTr;
+  const hasSolar = solarCols.length || solarExps.length;
   const latestDate = latestCommon && latestCommon[0] && latestCommon[0].expense_date;
   if(!cxUserPicked && latestDate){
     const [ly, lm] = String(latestDate).slice(0,7).split('-').map(Number);
@@ -2029,6 +2051,14 @@ async function renderDashboardTab(box){
       ${kiran3HasEntries ? `<div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat ${kiran3Balance>=0?'stat-good':'stat-bad'}"><div class="num mono">${kiran3Balance>=0?'+':'−'}${fmtMoney(Math.abs(kiran3Balance))}</div><div class="lbl"><span class="lbl-icon">🏢</span>KIRAN 3 Common Balance</div></div>
       </div>` : ''}
+      ${hasSolar ? `<div class="grid-stats" style="margin-bottom:10px;">
+        <div class="stat stat-info"><div class="num mono">${fmtMoney(solarCash + solarBank)}</div><div class="lbl"><span class="lbl-icon">☀️</span>Solar Fund (અલગ)</div></div>
+        <div class="stat stat-cash"><div class="num mono">${fmtMoney(solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Solar Cash</div></div>
+        <div class="stat stat-bank"><div class="num mono">${fmtMoney(solarBank)}</div><div class="lbl"><span class="lbl-icon">🏦</span>Solar Bank</div></div>
+        ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(solarCollected)}</div><div class="lbl"><span class="lbl-icon">📥</span>Solar Collected</div></div>
+        <div class="stat stat-bad"><div class="num mono">${fmtMoney(solarPaid)}</div><div class="lbl"><span class="lbl-icon">📤</span>Solar ને આપ્યા</div></div>` : ''}
+      </div>
+      <p class="config-note" style="margin:-4px 0 10px;">☀️ સોલારના પૈસા સોસાયટીના બેલેન્સમાં ગણાતા નથી — ફક્ત સોલાર કંપનીને આપવા માટે અલગ રાખ્યા છે.</p>` : ''}
       <div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat stat-info"><div class="num mono">${s?.total_flats??'-'}</div><div class="lbl"><span class="lbl-icon">🏢</span>Total Flats</div></div>
         <div class="stat stat-warning"><div class="num mono">${s?.unsold_flats??'-'}</div><div class="lbl"><span class="lbl-icon">🔑</span>Unsold Flats</div></div>
@@ -2137,7 +2167,7 @@ async function calcJoining(){
   if(!flatNos.length){ box.innerHTML = `<div class="msg error">ફ્લેટ પસંદ કરો.</div>`; return; }
   box.innerHTML = 'Loading...';
   const [{data:col, error:e1}, {data:exp, error:e2}, {data:k3, error:e3}, {data:fl, error:e4}] = await Promise.all([
-    sb.from('collections').select('amount'),
+    sb.from('collections').select('amount, purpose'),
     sb.from('expenses').select('amount, category'),
     sb.from('kiran3_income').select('amount, kind'),
     sb.from('v_flats').select('flat_no, status'),
@@ -2145,8 +2175,8 @@ async function calcJoining(){
   if(e1||e2||e3||e4){ box.innerHTML = `<div class="msg error">${friendlyDbError(e1||e2||e3||e4)}</div>`; return; }
   // Same figures as the Dashboard: Total Balance = all collections - real expenses
   // (KIRAN 3 Society Expense is only consumption of an advance, not new cash out).
-  const totalBalance = roundPaisa((col||[]).reduce((s,c)=>s+Number(c.amount||0),0)
-    - (exp||[]).filter(e=>e.category!=='KIRAN 3 Society Expense').reduce((s,e)=>s+Number(e.amount||0),0));
+  const totalBalance = roundPaisa((col||[]).filter(c=>!isSolarCollection(c)).reduce((s,c)=>s+Number(c.amount||0),0)
+    - (exp||[]).filter(e=>e.category!=='KIRAN 3 Society Expense' && !isSolarExpense(e)).reduce((s,e)=>s+Number(e.amount||0),0));
   const k3All = roundPaisa((k3||[]).reduce((s,k)=>s+(k.kind==='expense'?-1:1)*Number(k.amount||0),0));
   const k3Share = roundPaisa(k3All / 4);
   const fund = roundPaisa(totalBalance + k3Share);
@@ -2947,7 +2977,7 @@ async function renderExpensesTab(box){
         <div class="field"><label>Date</label><input id="e_date" type="date"></div>
         <div class="field"><label>Category</label>
           <select id="e_cat">
-            <option>Flat Expense</option><option>Security</option><option>Housekeeping</option>
+            <option>Flat Expense</option><option>Solar Payment</option><option>Security</option><option>Housekeeping</option>
             <option>Electricity</option><option>Water</option><option>Lift Maintenance</option>
             <option>Repair & Maintenance</option><option>Gardening</option><option>Pest Control</option>
             <option>Event</option><option>Admin/Stationery</option><option>Festival</option>
@@ -3997,9 +4027,9 @@ async function renderStatementTab(box){
   const err = e1||e2||e3||e4;
   if(err){ box.innerHTML = `<div class="card"><div class="msg error">${friendlyDbError(err)}</div></div>`; return; }
   statementDataCache = {
-    collections: collections || [],
-    expenses: expenses || [],
-    transfers: transfers || [],
+    collections: (collections || []).filter(c=>!isSolarCollection(c)),
+    expenses: (expenses || []).filter(e=>!isSolarExpense(e)),
+    transfers: (transfers || []).filter(t=>!isSolarTransfer(t)),
     k3income: k3income || [],
   };
   renderStatementView(box);
