@@ -2744,10 +2744,9 @@ function filterCollectionsTable(){
     return;
   }
   const list = purpose ? collectionsCache.filter(c=>c.purpose===purpose) : collectionsCache;
-  // KIRAN 3 Common Fund entries have no purpose/round, but should stay
-  // visible regardless of which round is filtered -- they're not part
-  // of the per-flat filtering at all.
-  document.getElementById('collections-tbody').innerHTML = collectionsRowsHtml(list, kiran3IncomeCache);
+  // A round filter shows ONLY that round. KIRAN 3 Common Fund entries appear
+  // with "All" or with their own "KIRAN 3 Common Fund" filter.
+  document.getElementById('collections-tbody').innerHTML = collectionsRowsHtml(list, purpose ? [] : kiran3IncomeCache);
   renderPendingFlatsForRound();
 }
 let pendingAmountCache = {};
@@ -2757,8 +2756,10 @@ function renderPendingFlatsForRound(){
   if(!box) return;
   if(!purpose || purpose === '__kiran3__'){ box.innerHTML = ''; return; }
   const pendingFlatNos = (pendingFlatsByRoundCache[purpose] || []).slice().sort((a,b)=>a-b);
+  const got = collectionsCache.filter(c=>c.purpose===purpose);
+  const gotLine = `<p class="config-note" style="margin-top:6px; font-weight:700;">📥 "${purpose}" — મળેલ ${fmtMoney(got.reduce((s,c)=>s+Number(c.amount||0),0))} (${new Set(got.map(c=>c.flat_no)).size} ફ્લેટ, ${got.length} એન્ટ્રી)</p>`;
   if(!pendingFlatNos.length){
-    box.innerHTML = `<p class="config-note" style="margin-top:6px">✅ "${purpose}" નું બધાનું કલેક્શન આવી ગયું છે.</p>`;
+    box.innerHTML = `${gotLine}<p class="config-note" style="margin-top:6px">✅ "${purpose}" નું બધાનું કલેક્શન આવી ગયું છે.</p>`;
     return;
   }
   // Split flats that paid part of it (e.g. solar advance) from flats that paid nothing yet,
@@ -2776,7 +2777,7 @@ function renderPendingFlatsForRound(){
   const total = pendingFlatNos.reduce((s,fn)=>s+owed(fn),0);
   const group = (title, arr)=> arr.length ? `<p class="config-note" style="margin-top:8px; font-weight:700;">${title}</p>
     <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">${arr.map(chip).join('')}</div>` : '';
-  box.innerHTML = `<p class="config-note" style="margin-top:6px; font-weight:700;">🔸 "${purpose}" — કુલ બાકી ${fmtMoney(total)} (${pendingFlatNos.length} ફ્લેટ)</p>
+  box.innerHTML = `${gotLine}<p class="config-note" style="margin-top:6px; font-weight:700;">🔸 "${purpose}" — કુલ બાકી ${fmtMoney(total)} (${pendingFlatNos.length} ફ્લેટ)</p>
     ${group(`🟡 ${partial.length} ફ્લેટે અમુક રકમ ભરી છે — બાકી રકમ:`, partial)}
     ${group(`🔴 ${none.length} ફ્લેટે હજુ કંઈ ભર્યું નથી:`, none)}`;
 }
