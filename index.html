@@ -1019,21 +1019,54 @@ async function exportExpensesCSV(){
   downloadCSV(`Expenses_${new Date().toISOString().slice(0,10)}.csv`, toCSV(['Date','Category','Description','Amount','Paid To','Mode'], rows));
 }
 /* ---- Long-press-to-copy for phone numbers (no tap-to-call, so a
-   stray tap while just browsing never opens the dialer by accident) ---- */
+   stray tap while just browsing never opens the dialer by accident).
+   Phones only allow clipboard writes inside a user gesture, and
+   touchstart / a timer is NOT one -- so the hold only ARMS the copy and
+   the actual copy happens on finger-up (touchend), which is a gesture.
+   Small finger wobble (<12px) no longer cancels the hold. ---- */
 let longPressTimer = null;
+let longPressState = null;
 function startLongPressCopy(e, number){
   clearTimeout(longPressTimer);
   if(!number) return;
   const target = e.currentTarget;
+  const p = (e.touches && e.touches[0]) || e;
+  longPressState = {number, target, x:p.clientX, y:p.clientY, ready:false};
   longPressTimer = setTimeout(()=>{
     longPressTimer = null;
-    navigator.clipboard.writeText(number).then(()=>{
-      showCopyToast(target);
-    }).catch(()=>{ alert('Copy nahi ho paya. Number: ' + number); });
+    if(!longPressState) return;
+    longPressState.ready = true;
+    target.style.outline = '2px solid #22c55e';
+    if(navigator.vibrate) try{ navigator.vibrate(30); }catch(_){}
   }, 450);
+}
+function moveLongPressCopy(e){
+  if(!longPressState) return;
+  const p = (e.touches && e.touches[0]) || e;
+  if(Math.abs(p.clientX-longPressState.x) > 12 || Math.abs(p.clientY-longPressState.y) > 12) cancelLongPressCopy();
+}
+function endLongPressCopy(e){
+  const st = longPressState;
+  cancelLongPressCopy();
+  if(!st || !st.ready) return;
+  if(e && e.cancelable) e.preventDefault(); // don't also fire a click / text-select
+  copyPlainText(st.number).then(ok=>{
+    if(ok) showCopyToast(st.target); else alert('Copy nahi ho paya. Number: ' + st.number);
+  });
 }
 function cancelLongPressCopy(){
   if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer = null; }
+  if(longPressState && longPressState.target) longPressState.target.style.outline = '';
+  longPressState = null;
+}
+async function copyPlainText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }catch(_){}
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.top='0'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  }catch(_){ return false; }
 }
 function showCopyToast(target){
   const rect = target.getBoundingClientRect();
@@ -1046,7 +1079,7 @@ function showCopyToast(target){
   setTimeout(()=> toast.remove(), 1200);
 }
 function copyableNumberAttrs(number, extraStyle){
-  return `ontouchstart="startLongPressCopy(event,'${number}')" ontouchend="cancelLongPressCopy()" ontouchmove="cancelLongPressCopy()" onmousedown="startLongPressCopy(event,'${number}')" onmouseup="cancelLongPressCopy()" onmouseleave="cancelLongPressCopy()" style="user-select:none; -webkit-user-select:none; cursor:pointer; ${extraStyle||''}" title="કૉપિ કરવા માટે દબાવી રાખો"`;
+  return `ontouchstart="startLongPressCopy(event,'${number}')" ontouchend="endLongPressCopy(event)" ontouchcancel="cancelLongPressCopy()" ontouchmove="moveLongPressCopy(event)" onmousedown="startLongPressCopy(event,'${number}')" onmouseup="endLongPressCopy(event)" onmouseleave="cancelLongPressCopy()" oncontextmenu="return false" style="user-select:none; -webkit-user-select:none; cursor:pointer; ${extraStyle||''}" title="કૉપિ કરવા માટે દબાવી રાખો"`;
 }
 function fmtVehicleNumber(num){
   if(!num) return '';
