@@ -4800,7 +4800,7 @@ async function renderDocumentsTab(box){
         <div class="field"><label>Type</label><select id="doc_type">${DOC_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
         <div class="field"><label>Date</label><input id="doc_date" type="date"></div>
         <div class="field"><label>Remarks</label><input id="doc_remarks" placeholder="optional"></div>
-        <div class="field"><label>File(s)</label><input id="doc_files" type="file" accept="image/*,.pdf" multiple></div>
+        <div class="field"><label>File(s)</label><input id="doc_files" type="file" accept="image/*,.pdf" multiple onchange="addPendingDocFiles(this)"><div id="doc_files_list" class="config-note" style="margin-top:4px;">${pendingDocFilesHtml()}</div><div class="config-note" style="margin:2px 0 0;">➕ એક પછી એક ફાઈલ પસંદ કરતા જાઓ — બધી નીચે લિસ્ટમાં ભેગી થશે.</div></div>
         <div class="field" style="flex:0"><button class="primary" onclick="addDocument()">Add</button></div>
       </div>
       ${error?`<div class="msg error">${friendlyDbError(error)}</div>`:''}
@@ -4827,6 +4827,24 @@ async function renderDocumentsTab(box){
       </div>`;}).join('') || `<p class="empty">હજુ કોઈ document નથી.</p>`}</div>
     </div>`;
 }
+// Files picked across several taps (phone pickers often allow only one at a
+// time, or one folder/app at a time) are collected here until "Add".
+let pendingDocFiles = [];
+function pendingDocFilesHtml(){
+  return pendingDocFiles.map((f,i)=>`<span class="bill-chip" style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px 2px 0;">📎 ${String(f.name).replace(/[<>&"]/g,'')} <button type="button" onclick="removePendingDocFile(${i})" style="border:none;background:none;color:#b91c1c;font-weight:700;padding:0 2px;cursor:pointer;">✕</button></span>`).join('');
+}
+function refreshPendingDocFiles(){
+  const el = document.getElementById('doc_files_list');
+  if(el) el.innerHTML = pendingDocFilesHtml();
+}
+function addPendingDocFiles(input){
+  for(const f of [...(input.files||[])]){
+    if(!pendingDocFiles.some(x=>x.name===f.name && x.size===f.size)) pendingDocFiles.push(f);
+  }
+  input.value = ''; // so the next pick (even the same file) fires onchange again
+  refreshPendingDocFiles();
+}
+function removePendingDocFile(i){ pendingDocFiles.splice(i,1); refreshPendingDocFiles(); }
 async function uploadSocietyDocs(files){
   const paths = [];
   for(const file of files){
@@ -4840,7 +4858,7 @@ async function uploadSocietyDocs(files){
 }
 async function addDocument(){
   const title = (document.getElementById('doc_title').value || '').trim();
-  const files = [...(document.getElementById('doc_files').files || [])];
+  const files = pendingDocFiles.slice();
   if(!title){ alert('Title likhna zaroori hai.'); return; }
   if(!files.length){ alert('Kam se kam ek file (photo ya PDF) chuno.'); return; }
   await withPin(async ()=>{
@@ -4857,7 +4875,7 @@ async function addDocument(){
       file_names: files.map(f=>f.name).join('\n'),
     };
     const {error} = await sb.from('documents').insert(payload);
-    if(error) alert(friendlyDbError(error)); else refreshTab();
+    if(error) alert(friendlyDbError(error)); else { pendingDocFiles = []; refreshTab(); }
   });
 }
 async function openSocietyDoc(path){
