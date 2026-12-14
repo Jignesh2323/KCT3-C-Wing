@@ -4821,7 +4821,8 @@ async function renderDocumentsTab(box){
         </div>
         ${d.remarks?`<div class="config-note" style="margin:0;">${d.remarks}</div>`:''}
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          ${paths.map((p,i)=>`<button type="button" class="bill-chip view" onclick="openSocietyDoc('${p}')" title="${names[i] ? names[i] : ''}">📎 ${names[i] ? names[i] : 'ફાઈલ '+(i+1)}</button>`).join('')}
+          ${paths.map((p,i)=>`<span style="display:inline-flex;align-items:center;gap:2px;"><button type="button" class="bill-chip view" onclick="openSocietyDoc('${p}')" title="${names[i] ? names[i] : ''}">📎 ${names[i] ? names[i] : 'ફાઈલ '+(i+1)}</button><button type="button" onclick="removeDocFile(${d.id},${i})" title="આ ફાઈલ કાઢો" style="border:none;background:none;color:#b91c1c;font-weight:700;padding:0 4px;cursor:pointer;">✕</button></span>`).join('')}
+          <label class="bill-chip" style="cursor:pointer;" title="આ document માં નવી ફાઈલ ઉમેરો">➕ ફાઈલ<input type="file" accept="image/*,.pdf" multiple style="display:none" onchange="addFilesToDoc(${d.id}, this)"></label>
           <span class="flat-actions doc-actions" style="margin-left:auto;"><button class="danger" onclick="deleteRow('documents','id',${d.id})" title="Delete">🗑️</button></span>
         </div>
       </div>`;}).join('') || `<p class="empty">હજુ કોઈ document નથી.</p>`}</div>
@@ -4876,6 +4877,40 @@ async function addDocument(){
     };
     const {error} = await sb.from('documents').insert(payload);
     if(error) alert(friendlyDbError(error)); else { pendingDocFiles = []; refreshTab(); }
+  });
+}
+async function removeDocFile(docId, idx){
+  const {data:d, error:e1} = await sb.from('documents').select('file_paths, file_names').eq('id', docId).single();
+  if(e1 || !d){ alert(friendlyDbError(e1 || {message:'document nahi mila'})); return; }
+  const paths = (d.file_paths||'').split('\n').filter(Boolean);
+  const names = (d.file_names||'').split('\n');
+  if(idx >= paths.length) return;
+  if(paths.length === 1){ alert('આ છેલ્લી ફાઈલ છે. આખું document કાઢવું હોય તો 🗑️ દબાવો, અથવા પહેલા ➕ થી નવી ફાઈલ ઉમેરો.'); return; }
+  if(!confirm(`"${names[idx] || 'ફાઈલ '+(idx+1)}" કાઢી નાખવી છે?`)) return;
+  await withPin(async ()=>{
+    const removed = paths.splice(idx,1);
+    names.splice(idx,1);
+    const {error} = await sb.from('documents').update({file_paths: paths.join('\n'), file_names: names.join('\n')}).eq('id', docId);
+    if(error){ alert(friendlyDbError(error)); return; }
+    // free the storage space too (keeps us inside the Supabase free limit); non-fatal
+    try{ await sb.storage.from('society-docs').remove(removed); }catch(_){}
+    refreshTab();
+  });
+}
+async function addFilesToDoc(docId, input){
+  const files = [...(input.files||[])];
+  input.value = '';
+  if(!files.length) return;
+  await withPin(async ()=>{
+    const newPaths = await uploadSocietyDocs(files);
+    if(!newPaths) return;
+    const {data:d, error:e1} = await sb.from('documents').select('file_paths, file_names').eq('id', docId).single();
+    if(e1 || !d){ alert(friendlyDbError(e1 || {message:'document nahi mila'})); return; }
+    const paths = (d.file_paths||'').split('\n').filter(Boolean).concat(newPaths);
+    const oldNames = (d.file_names||'').split('\n');
+    const names = paths.slice(0, paths.length-newPaths.length).map((_,i)=>oldNames[i]||'').concat(files.map(f=>f.name));
+    const {error} = await sb.from('documents').update({file_paths: paths.join('\n'), file_names: names.join('\n')}).eq('id', docId);
+    if(error) alert(friendlyDbError(error)); else refreshTab();
   });
 }
 async function openSocietyDoc(path){
