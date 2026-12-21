@@ -4549,17 +4549,18 @@ async function downloadOneBuilderReceipt(flatNo, roundName){
    Download button saves -- nothing about the receipt changes. The PDF is
    written by hand (images embedded as JPEG/DCTDecode), so no PDF library
    has to be downloaded. ---- */
+// 4 receipts per page (builder's request, Dec 2026): A4 LANDSCAPE, 2x2,
+// each receipt drawn larger than the old 8-per-page portrait layout.
 const A4_RECEIPT_SLOTS = [
-  [15.269, 628.4175], [300.909, 628.4175],
-  [15.269, 423.945],  [300.909, 423.945],
-  [15.269, 219.4725], [300.909, 219.4725],
-  [15.269, 15],       [300.909, 15],
+  [25, 304], [427, 304],
+  [25, 15],  [427, 15],
 ];
+const A4_PER_PAGE = 4;
 function makeA4ReceiptPdf(imgs){ // imgs: [{bytes:Uint8Array, w, h}]
   const enc = s=>{ const a = new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i] = s.charCodeAt(i) & 255; return a; };
   const parts = []; let len = 0; const offs = [];
   const push = x=>{ const b = typeof x === 'string' ? enc(x) : x; parts.push(b); len += b.length; };
-  const pageCount = Math.max(1, Math.ceil(imgs.length / 8));
+  const pageCount = Math.max(1, Math.ceil(imgs.length / A4_PER_PAGE));
   let n = 3; const pageIds = [], contentIds = [];
   for(let p=0;p<pageCount;p++){ pageIds.push(n++); contentIds.push(n++); }
   const imgIds = imgs.map(()=>n++);
@@ -4567,12 +4568,12 @@ function makeA4ReceiptPdf(imgs){ // imgs: [{bytes:Uint8Array, w, h}]
   push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   obj(1, ()=>push('<</Type/Catalog/Pages 2 0 R>>'));
   obj(2, ()=>push(`<</Type/Pages/Count ${pageCount}/Kids[${pageIds.map(i=>i+' 0 R').join(' ')}]>>`));
-  const W = 279.102, H = 198.4725;
+  const W = 390, H = 277.33;
   for(let p=0;p<pageCount;p++){
-    const onPage = imgs.map((_,i)=>i).slice(p*8, p*8+8);
+    const onPage = imgs.map((_,i)=>i).slice(p*A4_PER_PAGE, p*A4_PER_PAGE+A4_PER_PAGE);
     const xobj = onPage.map((i,k)=>`/Im${k} ${imgIds[i]} 0 R`).join('');
     const content = onPage.map((i,k)=>`q\n${W} 0 0 ${H} ${A4_RECEIPT_SLOTS[k][0]} ${A4_RECEIPT_SLOTS[k][1]} cm\n/Im${k} Do\nQ\n`).join('');
-    obj(pageIds[p], ()=>push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<<${xobj}>>>>/Contents ${contentIds[p]} 0 R>>`));
+    obj(pageIds[p], ()=>push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 841.89 595.28]/Resources<</XObject<<${xobj}>>>>/Contents ${contentIds[p]} 0 R>>`));
     obj(contentIds[p], ()=>{ push(`<</Length ${content.length}>>\nstream\n`); push(content); push('\nendstream'); });
   }
   imgs.forEach((im,i)=>obj(imgIds[i], ()=>{
@@ -4613,13 +4614,13 @@ async function downloadMonthPdfBuilderReceipts(roundName, allFlats){
     const fileName = `Builder_Receipts_${r.startDate.slice(0,7)}.pdf`;
     const imgUrls = imgs.map(im=>URL.createObjectURL(new Blob([im.bytes], {type:'image/jpeg'})));
     const pages = [];
-    for(let p=0; p<imgUrls.length; p+=8) pages.push(imgUrls.slice(p, p+8));
+    for(let p=0; p<imgUrls.length; p+=A4_PER_PAGE) pages.push(imgUrls.slice(p, p+A4_PER_PAGE));
     document.getElementById('month-pdf-modal')?.remove();
     const overlay = el(`<div class="modal-backdrop" id="month-pdf-modal">
       <div class="modal-box" style="max-width:560px;">
         <h3>📄 ${fmtDate(r.startDate)} થી ${fmtDate(r.endDateDisplay)} — ${imgs.length} રસીદ</h3>
         <div style="max-height:62vh; overflow:auto; display:flex; flex-direction:column; gap:10px; padding:2px;">
-          ${pages.map((pg,pi)=>`<div style="background:#fff; aspect-ratio:595/842; border:1px solid var(--rule); box-shadow:0 2px 8px rgba(0,0,0,.15); padding:2.5%; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(4, 1fr); gap:1.2%;">
+          ${pages.map((pg,pi)=>`<div style="background:#fff; aspect-ratio:842/595; border:1px solid var(--rule); box-shadow:0 2px 8px rgba(0,0,0,.15); padding:2.5%; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(2, 1fr); gap:1.2%;">
             ${pg.map(u=>`<img src="${u}" style="width:100%; height:100%; object-fit:contain; display:block;">`).join('')}
           </div><div class="config-note" style="margin:-4px 0 0; text-align:center;">પાનું ${pi+1} / ${pages.length}</div>`).join('')}
         </div>
