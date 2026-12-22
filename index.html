@@ -2381,8 +2381,14 @@ async function copyJoinMessage(btn, i){
 }
 const EN_MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const JOIN_REMARKS_RE = /Balance ([\d.]+) \(C-Wing ([\d.-]+) \+ K3 ([\d.-]+)\) \/ (\d+) = ([\d.]+)(?: \+ (\w{3}) (\d{4}) maintenance ([\d.]+))? \| as on (.+)$/;
-function joinedRoundsHtml(charges){
-  const rounds = (charges||[]).filter(c=>c.only_flats && c.only_flats.length && /^Joining Share/.test(c.round_name) && JOIN_REMARKS_RE.test(c.remarks||''));
+// a joined flat still "owes" while anything other than Common Solar /
+// builder rounds is pending; fully-paid flats drop off the button
+function joinFlatOwes(f, dues){
+  return (dues||[]).some(d=>d.flat_no===f && Number(d.pending_amount)>0 && !/solar|^Builder Maintenance/i.test(d.round_name));
+}
+function joinedRoundsHtml(charges, dues){
+  const rounds = (charges||[]).filter(c=>c.only_flats && c.only_flats.length && /^Joining Share/.test(c.round_name) && JOIN_REMARKS_RE.test(c.remarks||''))
+    .map(c=>({...c, only_flats: c.only_flats.filter(f=>joinFlatOwes(f, dues))})).filter(c=>c.only_flats.length);
   if(!rounds.length) return '';
   return `<div style="margin-top:14px;"><p class="config-note" style="margin:0 0 6px;">📩 પહેલાં જોડાયેલા ફ્લેટનો મેસેજ ફરી બનાવો:</p>
     <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
@@ -2419,15 +2425,16 @@ async function resendJoinMessage(roundName){
 }
 async function renderFlatsTab(box){
   const unlocked = pinStillValid() && state.user;
-  const [{data, error}, {data:joinCharges}] = await Promise.all([
+  const [{data, error}, {data:joinCharges}, , {data:joinDues}] = await Promise.all([
     sb.from('v_flats').select('*').order('flat_no'),
     unlocked ? sb.from('charges').select('*') : Promise.resolve({data:[]}),
     loadWaSentCache(),
+    unlocked ? sb.from('v_dues_summary').select('flat_no, round_name, pending_amount').gt('pending_amount', 0) : Promise.resolve({data:[]}),
   ]);
   flatsCache = data || [];
   box.innerHTML = `
     ${!unlocked ? `<p class="config-note">🔒 Add / Update Flat ફોર્મ ફક્ત Unlock કર્યા પછી જ દેખાય છે.</p>` : `
-    ${joinCardHtml(data).replace('<div id="join_result"></div>', '<div id="join_result"></div>' + joinedRoundsHtml(joinCharges))}
+    ${joinCardHtml(data).replace('<div id="join_result"></div>', '<div id="join_result"></div>' + joinedRoundsHtml(joinCharges, joinDues))}
     <div class="card">
       <div class="accordion-header" onclick="toggleAccordion('acc_flats')">
         <h3 id="flats-form-title">Add / Update Flat</h3>
@@ -4283,11 +4290,15 @@ async function ensureJoinedFlatsMaintRound(month, year, startDate, perFlat){
     // included Oct), so joined flats owe from the joining round's month on
     const flats = [...new Set((joins||[]).filter(j=>j.only_flats && j.date_started && j.date_started.slice(0,7) <= startDate.slice(0,7))
       .flatMap(j=>j.only_flats))].sort((a,b)=>a-b);
-    if(!flats.length) return;
+    // a flat that has paid its joining amount in full is like every other
+    // sold flat: its maintenance comes out of the fund balance, no charge
+    const {data:jd} = await sb.from('v_dues_summary').select('flat_no, pending_amount').like('round_name','Joining Share%').in('flat_no', flats);
+    const owing = flats.filter(f=>(jd||[]).some(d=>d.flat_no===f && Number(d.pending_amount)>0));
+    if(!owing.length) return;
     const {data:ex} = await sb.from('charges').select('round_name, amount_per_flat, only_flats').eq('round_name', roundName).maybeSingle();
     if(!ex){
       await sb.from('charges').insert({round_name: roundName, amount_per_flat: perFlat, applies_to: 'All Flats',
-        date_started: startDate, only_flats: flats, remarks: 'Auto: monthly maintenance for joined flats'});
+        date_started: startDate, only_flats: owing, remarks: 'Auto: monthly maintenance for joined flats'});
     } else if(Number(ex.amount_per_flat) !== perFlat){
       await sb.from('charges').update({amount_per_flat: perFlat}).eq('round_name', roundName);
     }
