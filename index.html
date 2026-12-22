@@ -2348,7 +2348,10 @@ function buildJoinMessage(c, dues, person){
   others.forEach(d=>{
     const pigeon = /pigeon/i.test(d.round_name);
     const solar = /common solar/i.test(d.round_name);
-    L.push(`*${GU_DIGITS[n++] || n}) ${pigeon ? 'પીજન નેટ (કબૂતર જાળી)' : solar ? 'કોમન સોલાર (8.52 KW) ભાગ' : d.round_name}* = *${m(d.pending_amount)}*`);
+    const mm = /^Maintenance - (\w+) (\d{4})$/.exec(d.round_name);
+    const mi = mm ? EN_MONTHS_LONG.indexOf(mm[1]) : -1;
+    const label = pigeon ? 'પીજન નેટ (કબૂતર જાળી)' : solar ? 'કોમન સોલાર (8.52 KW) ભાગ' : mi >= 0 ? `${GU_MONTHS[mi]} ${mm[2]} મેન્ટેનન્સ` : d.round_name;
+    L.push(`*${GU_DIGITS[n++] || n}) ${label}* = *${m(d.pending_amount)}*`);
     if(pigeon) L.push('_(બધા ફ્લેટ પાસેથી લીધેલ છે)_');
     if(solar) L.push('_(બધા ફ્લેટ પાસેથી લીધેલ છે; આ રકમ કોમન મેન્ટેનન્સમાં જમા થશે)_');
     L.push('');
@@ -2376,6 +2379,7 @@ async function copyJoinMessage(btn, i){
   btn.textContent = ok ? '✅ Copied!' : '❌ Copy નથી થયું';
   setTimeout(()=>{ btn.textContent = '📋 Copy Message'; }, 1800);
 }
+const EN_MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const JOIN_REMARKS_RE = /Balance ([\d.]+) \(C-Wing ([\d.-]+) \+ K3 ([\d.-]+)\) \/ (\d+) = ([\d.]+)(?: \+ (\w{3}) (\d{4}) maintenance ([\d.]+))? \| as on (.+)$/;
 function joinedRoundsHtml(charges){
   const rounds = (charges||[]).filter(c=>c.only_flats && c.only_flats.length && /^Joining Share/.test(c.round_name) && JOIN_REMARKS_RE.test(c.remarks||''));
