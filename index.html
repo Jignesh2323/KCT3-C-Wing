@@ -2315,23 +2315,35 @@ function joinMessagesHtml(){
 function buildJoinMessage(c, dues, person){
   const m = n=>'₹' + Number(n).toLocaleString('en-IN', {minimumFractionDigits: (Math.round(Number(n)*100)%100)?2:0, maximumFractionDigits:2});
   // dues = this flat's other pending rounds (e.g. Pigeon Net)
-  const others = dues.filter(d=>d.round_name!==c.roundName);
+  // Common Solar is still to be collected from every flat, so it is not
+  // part of the joining message for now.
+  const others = dues.filter(d=>d.round_name!==c.roundName && !/solar|^Builder Maintenance/i.test(d.round_name));
+  // joinPending (resend only): what is still unpaid of the joining amount
+  const joinLeft = c.joinPending == null ? c.totalRounded : roundPaisa(c.joinPending);
+  const joinPaid = roundPaisa(c.totalRounded - joinLeft);
   const name = person && person.owner_name ? String(person.owner_name).trim() : '';
   let n = 0;
   const L = [];
   L.push('🏢 *કિરણ-૩, સી-વિંગ મેન્ટેનન્સ ફંડ*', '', name ? `નમસ્તે *${name}* 🙏` : 'નમસ્તે 🙏');
   L.push(`ફ્લેટ નં. *C-${person ? person.flat_no : c.flatNos.join(', ')}* — કિરણ-૩ સી-વિંગ પરિવારમાં આપનું હાર્દિક સ્વાગત છે. 🎉`);
   L.push('સોસાયટી ફંડમાં જોડાવા માટે આપની રકમની ગણતરી નીચે મુજબ છે:', '');
+  const parts = [];
+  if(joinLeft > 0){
   L.push(`*${GU_DIGITS[n++]}) હાલના બેલેન્સમાં ભાગ (${c.asOn} મુજબ)*`);
   L.push(`• સી-વિંગ કુલ બેલેન્સ: ${m(c.totalBalance)}`);
   L.push(`• કિરણ-૩ કોમન બેલેન્સમાં સી-વિંગનો ભાગ: ${m(c.k3Share)}`);
   L.push(`  _(ચારેય વિંગ કુલ ${m(c.k3All)} ÷ 4)_`);
   L.push(`• કુલ ફંડ: ${m(c.fund)} ÷ ${c.soldCount} ફ્લેટ = *${m(c.share)}*`, '');
-  const parts = [m(c.share)];
+  parts.push(m(c.share));
   if(c.extra){
     L.push(`*${GU_DIGITS[n++]}) ${GU_MONTHS[c.extraMonth-1]} ${c.extraYear} મેન્ટેનન્સ* = *${m(c.extra)}*`);
     L.push(`_(બિલ્ડરે ${GU_MONTHS[c.extraMonth-1]} ${c.extraYear} થી આ ફ્લેટનું મેન્ટેનન્સ આપવાનું બંધ કર્યું છે, હવેથી આ મેન્ટેનન્સ આપે ભરવાનું રહેશે.)_`, '');
     parts.push(m(c.extra));
+  }
+  if(joinPaid > 0){
+    L.push(`✅ જોડાણ રકમ ${m(c.totalRounded)} માંથી ${m(joinPaid)} જમા થઈ ગયા છે.`, `👉 બાકી: *${m(joinLeft)}*`, '');
+    parts.length = 0; parts.push(m(joinLeft));
+  }
   }
   others.forEach(d=>{
     const pigeon = /pigeon/i.test(d.round_name);
@@ -2342,7 +2354,11 @@ function buildJoinMessage(c, dues, person){
     L.push('');
     parts.push(m(d.pending_amount));
   });
-  const grand = roundPaisa(c.totalRounded + others.reduce((s,d)=>s+Number(d.pending_amount||0),0));
+  if(!parts.length){
+    L.push('✅ આપની બધી રકમ જમા થઈ ગઈ છે. આભાર 🙏', '', '🙏 સેક્રેટરી, સી-વિંગ');
+    return L.join('\n');
+  }
+  const grand = roundPaisa(joinLeft + others.reduce((s,d)=>s+Number(d.pending_amount||0),0));
   L.push('━━━━━━━━━━━━', '*આપની કુલ ભરવાની રકમ*', parts.join(' + '), `👉 *${m(grand)} /-*`, '━━━━━━━━━━━━', '');
   L.push('📌 જૂના ₹10,000 ફંડની જગ્યાએ હાલના બેલેન્સ પ્રમાણે ગણતરી કરી છે, જેથી બધા સભ્યોનો ભાગ સરખો રહે.');
   const now = c.startDate ? new Date(c.startDate) : new Date();
@@ -2381,15 +2397,15 @@ async function resendJoinMessage(roundName){
     soldCount: Number(mm[4]), share: Number(mm[5]), extra: mm[8] ? Number(mm[8]) : 0,
     extraMonth: mm[6] ? EN_MONTHS_SHORT.indexOf(mm[6]) + 1 : 0, extraYear: mm[7] ? Number(mm[7]) : 0,
     totalRounded: Number(r.amount_per_flat), asOn: mm[9], roundName, startDate: r.date_started};
-  const {data:dues} = await sb.from('v_dues_summary').select('flat_no, round_name, pending_amount').in('flat_no', c.flatNos).gt('pending_amount', 0);
-  // Show the original (full) dues so the message matches what was asked for, not what is left today.
-  const {data:all} = await sb.from('charges').select('round_name, amount_per_flat');
+  // Current dues: paid items drop out, part-paid ones show what is left.
+  const {data:dues} = await sb.from('v_dues_summary').select('flat_no, round_name, pending_amount').in('flat_no', c.flatNos);
   const {data:people} = await sb.from('flats').select('flat_no, owner_name, contact_no').in('flat_no', c.flatNos);
-  const fullAmt = Object.fromEntries((all||[]).map(x=>[x.round_name, x.amount_per_flat]));
   joinMsgs = c.flatNos.map(f=>{
     const p = (people||[]).find(x=>x.flat_no===f) || {flat_no:f};
-    const others = (dues||[]).filter(d=>d.flat_no===f).map(d=>({...d, pending_amount: fullAmt[d.round_name] ?? d.pending_amount}));
-    return {...p, text: buildJoinMessage(c, others, p)};
+    const mine = (dues||[]).filter(d=>d.flat_no===f);
+    const jd = mine.find(d=>d.round_name===roundName);
+    const others = mine.filter(d=>Number(d.pending_amount) > 0);
+    return {...p, text: buildJoinMessage({...c, joinPending: jd ? Math.max(0, Number(jd.pending_amount)) : 0}, others, p)};
   });
   out.innerHTML = joinMessagesHtml();
 }
