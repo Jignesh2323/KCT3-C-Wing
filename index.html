@@ -2644,7 +2644,7 @@ async function renderCollectionsTab(box){
           <select id="k3_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option></select>
         </div>
         <div class="field"><label>Remarks (Gujarati me bhi likh sakte ho)</label><input id="k3_remarks" placeholder="e.g. 4 wings' August contribution @50,000 each"></div>
-        <div class="field"><label>Bill Photos (optional — multiple select kar sakte ho)</label><input id="k3_bill" type="file" accept="image/*" multiple><div id="k3_bill_current" class="config-note"></div></div>
+        <div class="field"><label>Bill Photo / PDF (optional — multiple select kar sakte ho)</label><input id="k3_bill" type="file" accept="image/*,.pdf,application/pdf" multiple><div id="k3_bill_current" class="config-note"></div></div>
         <div class="field" style="flex:0"><button class="primary" id="k3_add_btn" onclick="addKiran3CommonIncome()">Add</button></div>
         <div class="field" style="flex:0"><button id="k3_cancel_btn" onclick="resetKiran3Form()" hidden>Cancel</button></div>
       </div>
@@ -3065,7 +3065,7 @@ async function renderExpensesTab(box){
         <div class="field"><label>Mode</label>
           <select id="e_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Direct to Solar Co.</option></select>
         </div>
-        <div class="field"><label>Bill Photos (optional — multiple select kar sakte ho)</label><input id="e_bill" type="file" accept="image/*" multiple><div id="e_bill_current" class="config-note"></div></div>
+        <div class="field"><label>Bill Photo / PDF (optional — multiple select kar sakte ho)</label><input id="e_bill" type="file" accept="image/*,.pdf,application/pdf" multiple><div id="e_bill_current" class="config-note"></div></div>
         <div class="field" style="flex:0"><button class="primary" onclick="addExpense()">Save</button></div>
         <div class="field" style="flex:0"><button onclick="resetExpenseForm()">Clear</button></div>
       </div>
@@ -3184,7 +3184,7 @@ async function withBusyButton(btn, fn){
 function billLinksHtml(billUrl){
   const urls = (billUrl||'').split('\n').filter(Boolean);
   if(!urls.length) return '';
-  return urls.map((u,i)=>`<a href="${u}" target="_blank" class="bill-chip view">📎 બિલ${urls.length>1?' '+(i+1):''}</a>`).join('');
+  return urls.map((u,i)=>`<a href="${u}" target="_blank" class="bill-chip view">${/\.pdf($|\?)/i.test(u)?'📄':'📎'} બિલ${urls.length>1?' '+(i+1):''}</a>`).join('');
 }
 async function addExpense(){
   const amountVal = Number(document.getElementById('e_amount').value);
@@ -3233,7 +3233,7 @@ async function renderTransfersTab(box){
         <div class="field"><label>Date</label><input id="tr_date" type="date"></div>
         <div class="field"><label>Amount</label><input id="tr_amount" type="number"></div>
         <div class="field"><label>Remarks</label><input id="tr_remarks" placeholder="e.g. Cash deposit slip no."></div>
-        <div class="field"><label>Slip / Photo (optional — multiple select kar sakte ho)</label><input id="tr_bill" type="file" accept="image/*" multiple></div>
+        <div class="field"><label>Slip / Photo (optional — multiple select kar sakte ho)</label><input id="tr_bill" type="file" accept="image/*,.pdf,application/pdf" multiple></div>
         <div class="field" style="flex:0"><button class="primary" onclick="addFundTransfer()">Add</button></div>
       </div>
       ${error?`<div class="msg error">${friendlyDbError(error)}</div>`:''}
