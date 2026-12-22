@@ -2409,8 +2409,12 @@ async function resendJoinMessage(roundName){
     const mine = (dues||[]).filter(d=>d.flat_no===f);
     const jd = mine.find(d=>d.round_name===roundName);
     const others = mine.filter(d=>Number(d.pending_amount) > 0);
-    return {...p, text: buildJoinMessage({...c, joinPending: jd ? Math.max(0, Number(jd.pending_amount)) : 0}, others, p)};
-  });
+    const jp = jd ? Math.max(0, Number(jd.pending_amount)) : 0;
+    // nothing left to ask for (solar / builder rounds don't count here)
+    const done = !(jp > 0) && !others.some(d=>!/solar|^Builder Maintenance/i.test(d.round_name));
+    return {...p, done, text: buildJoinMessage({...c, joinPending: jp}, others, p)};
+  }).filter(x=>!x.done);
+  if(!joinMsgs.length){ out.innerHTML = '<p class="config-note">✅ આ બધા ફ્લેટની રકમ જમા થઈ ગઈ છે.</p>'; return; }
   out.innerHTML = joinMessagesHtml();
 }
 async function renderFlatsTab(box){
