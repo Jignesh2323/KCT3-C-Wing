@@ -1178,6 +1178,19 @@ function openWaLink(event, link, key, pillId, billsEnc){
         }
       }
     }
+    // WhatsApp drops the caption when a PDF is shared, so after a share
+    // that had a PDF offer one more tap that sends the message text itself.
+    if(shared && bills.some(u=>/\.pdf($|\?)/i.test(u))){
+      await new Promise(res=>{
+        const o = el(`<div class="modal-backdrop" id="share-text-modal"><div class="modal-box">
+          <h3>💬 હવે મેસેજ મોકલો</h3><p>PDF સાથે WhatsApp મેસેજ નથી મોકલતું. મેસેજ મોકલવા નીચે બટન દબાવો.</p>
+          <div class="modal-actions"><button id="st-no">બંધ કરો</button><button class="primary" id="st-yes">મેસેજ મોકલો</button></div></div></div>`);
+        document.body.appendChild(o);
+        const watch = setInterval(()=>{ if(!o.isConnected){ clearInterval(watch); res(); } }, 400);
+        document.getElementById('st-no').onclick = ()=>{ o.remove(); res(); };
+        document.getElementById('st-yes').onclick = ()=>{ o.remove(); window.open(waShareLink(text), '_blank'); res(); };
+      });
+    }
     if(!shared){
       const withLinks = bills.length ? text + '\n\n📎 બિલ:\n' + bills.join('\n') : text;
       window.open(waShareLink(withLinks), '_blank');
