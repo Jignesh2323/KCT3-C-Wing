@@ -1759,7 +1759,12 @@ function showNotifPanel(){
   panel.id = 'notif-panel';
   panel.className = 'notif-panel';
   panel.style.top = (rect.bottom + 8) + 'px';
-  panel.style.right = Math.max(6, window.innerWidth - rect.right) + 'px';
+  // centre under the bell, but keep the whole panel on screen (the bell
+  // sits mid-header, so right-anchoring pushed it off the left edge)
+  const pw = Math.min(300, window.innerWidth * 0.85);
+  const left = Math.min(Math.max(8, rect.left + rect.width/2 - pw/2), window.innerWidth - pw - 8);
+  panel.style.width = pw + 'px';
+  panel.style.left = left + 'px';
   panel.innerHTML = notifNewItems.length
     ? notifNewItems.map(n=>`<div class="notif-item" style="cursor:pointer;" onclick="notifItemClick('${n.type}')">${n.text}<div class="config-note" style="margin:2px 0 0;">${fmtDate(n.date)}</div></div>`).join('')
     : `<div class="notif-item" style="text-align:center; color:var(--ink-soft); font-weight:500;">કોઈ નવી એન્ટ્રી નથી 🎉</div>`;
