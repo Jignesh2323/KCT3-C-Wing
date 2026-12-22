@@ -4270,6 +4270,29 @@ function builderRoundMonthRange(dateStarted){
     endDateDisplay: `${y}-${String(m).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`,
   };
 }
+/* Flats that joined the fund (a "Joining Share" round with only_flats)
+   pay the monthly maintenance themselves from the month after they
+   joined, at the same per-flat rate as the builder's round. Each month a
+   "Maintenance - <Month> <Year>" round is made for them automatically
+   (and its rate kept in step with that month's expenses). */
+async function ensureJoinedFlatsMaintRound(month, year, startDate, perFlat){
+  try{
+    const roundName = 'Maintenance - ' + builderRoundNameFor(month, year).replace('Builder Maintenance - ','');
+    const {data:joins} = await sb.from('charges').select('only_flats, date_started').like('round_name','Joining Share%');
+    // the joining amount covers the month before it (e.g. Nov 2026 round
+    // included Oct), so joined flats owe from the joining round's month on
+    const flats = [...new Set((joins||[]).filter(j=>j.only_flats && j.date_started && j.date_started.slice(0,7) <= startDate.slice(0,7))
+      .flatMap(j=>j.only_flats))].sort((a,b)=>a-b);
+    if(!flats.length) return;
+    const {data:ex} = await sb.from('charges').select('round_name, amount_per_flat, only_flats').eq('round_name', roundName).maybeSingle();
+    if(!ex){
+      await sb.from('charges').insert({round_name: roundName, amount_per_flat: perFlat, applies_to: 'All Flats',
+        date_started: startDate, only_flats: flats, remarks: 'Auto: monthly maintenance for joined flats'});
+    } else if(Number(ex.amount_per_flat) !== perFlat){
+      await sb.from('charges').update({amount_per_flat: perFlat}).eq('round_name', roundName);
+    }
+  }catch(e){ /* non-fatal: the receipt still works without it */ }
+}
 async function getBuilderReceiptData(){
   const today = new Date();
   const {month: prevMonthNum, year: prevYear} = getPrevMonthYear();
@@ -4311,6 +4334,8 @@ async function getBuilderReceiptData(){
     const synced = await syncBuilderRoundRate(currentRoundName, perFlat, true);
     if(synced !== null) currentRound.amount_per_flat = synced;
   }
+
+  if(perFlat > 0) await ensureJoinedFlatsMaintRound(prevMonthNum, prevYear, startDate, perFlat);
 
   // Which flats each month was actually billed for = flats the builder paid for in that round
   // (collections) + flats still pending. Past months must keep THEIR unsold flats, not today's.
