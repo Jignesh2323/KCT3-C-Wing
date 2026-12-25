@@ -2160,8 +2160,8 @@ async function renderDashboardTab(box){
         <div class="stat stat-neutral"><div class="num mono">${fmtMoney(cashInHand + bankBalance)}</div><div class="lbl"><span class="lbl-icon">⚖️</span>Total Balance</div></div>
         ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(totalCollectedReal)}</div><div class="lbl"><span class="lbl-icon">📥</span>Collected</div></div>
         <div class="stat stat-bad"><div class="num mono">${fmtMoney(totalExpenseReal)}</div><div class="lbl"><span class="lbl-icon">📤</span>Expense</div></div>` : ''}
-        <div class="stat stat-cash"><div class="num mono">${fmtMoney(cashInHand)}</div><div class="lbl"><span class="lbl-icon">💵</span>Cash in Hand</div></div>
-        <div class="stat stat-bank"><div class="num mono">${fmtMoney(bankBalance)}</div><div class="lbl"><span class="lbl-icon">🏦</span>Bank Balance</div></div>
+        <div class="stat stat-cash"><div class="num mono">${fmtMoney(cashInHand + solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Cash in Hand</div></div>
+        <div class="stat stat-bank"><div class="num mono">${fmtMoney(bankBalance + solarBank)}</div><div class="lbl"><span class="lbl-icon">🏦</span>Bank Balance</div></div>
       </div>
       ${kiran3HasEntries ? `<div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat ${kiran3Balance>=0?'stat-good':'stat-bad'}"><div class="num mono">${kiran3Balance>=0?'+':'−'}${fmtMoney(Math.abs(kiran3Balance))}</div><div class="lbl"><span class="lbl-icon">🏢</span>KIRAN 3 Common Balance</div></div>
