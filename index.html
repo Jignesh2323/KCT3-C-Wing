@@ -2191,11 +2191,7 @@ async function renderDashboardTab(box){
         <button onclick="window.print()">🖨️ Print / Save as PDF</button>
       </div>
     </div>
-    <div class="card"><h3>Expense by Category</h3>
-      <table><thead><tr><th>Category</th><th>Amount</th></tr></thead><tbody>
-      ${(byCat||[]).map(c=>`<tr><td style="font-weight:600">${c.category}</td><td class="mono" style="font-weight:800; font-size:15px;">${fmtMoney(c.total_amount)}</td></tr>`).join('')}
-      </tbody></table>
-    </div>`;
+    `;
   await renderCommonExpenseSplit();
   if(unlocked) await renderBankCard();
   // Remember this fully rendered Dashboard for the next open (see top).
