@@ -797,6 +797,14 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
   body{background:#fff;}
   .card{box-shadow:none; border:1px solid #ccc;}
 }
+
+/* Compact closed accordions: a form card whose body is folded shrinks to
+   a slim one-line bar, so several (Add Collection, Bulk Builder Payment,
+   KIRAN 3 Common Fund ...) no longer fill half a phone screen. */
+.card:has(> .accordion-header:first-child + .accordion-body[style*="none"]){padding:6px 8px; margin-bottom:8px;}
+.card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) > .accordion-header:first-child{margin:0; padding:6px 10px;}
+.card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) > .accordion-header:first-child h3{font-size:15px;}
+.card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) .accordion-caret{width:24px; height:24px;}
 </style>
 </head>
 <body>
