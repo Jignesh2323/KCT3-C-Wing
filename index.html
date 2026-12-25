@@ -820,6 +820,18 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
   .field label{margin-bottom:2px;}
   details > summary{padding:4px 0 !important;}
 }
+/* Hero banner in just two rows: eyebrow + title on the left, the
+   status pill / bell / Lock strip sits in the empty space on the right
+   instead of taking a third row underneath. */
+.hero-banner{flex-direction:row !important; align-items:center !important; text-align:left !important; gap:8px !important; padding:10px 12px !important;}
+.hero-banner .title-block{align-items:flex-start !important; width:auto !important; flex:1 1 auto; gap:4px !important;}
+.hero-banner h1{font-size:19px !important; line-height:1.15;}
+.hero-banner .who{flex-direction:column !important; align-items:flex-end !important; gap:4px !important; margin:0 0 0 auto !important; padding:4px 6px !important; border-radius:12px !important;}
+.hero-banner .who > div{gap:6px !important;}
+.hero-banner .who .pill{font-size:10px; padding:1px 8px;}
+.hero-banner .who button{min-height:30px !important; padding:4px 12px !important; font-size:13px;}
+.hero-banner .bell-wrap{font-size:20px !important;}
+@media (max-width:380px){ .hero-banner h1{font-size:16px !important;} .hero-banner .eyebrow{font-size:9px !important; padding:2px 8px !important;} }
 </style>
 </head>
 <body>
