@@ -2157,7 +2157,7 @@ async function renderDashboardTab(box){
   box.innerHTML = `
     <div class="card"><h3>🏢 C-Wing Maintenance</h3>
       <div class="grid-stats" style="margin-bottom:10px;">
-        <div class="stat stat-neutral"><div class="num mono">${fmtMoney(cashInHand + bankBalance)}</div><div class="lbl"><span class="lbl-icon">⚖️</span>Total Balance</div></div>
+        <div class="stat stat-neutral"><div class="num mono">${fmtMoney(cashInHand + bankBalance + solarCash + solarBank)}</div><div class="lbl"><span class="lbl-icon">⚖️</span>Total Balance</div></div>
         ${unlocked ? `<div class="stat stat-good"><div class="num mono">${fmtMoney(totalCollectedReal)}</div><div class="lbl"><span class="lbl-icon">📥</span>Collected</div></div>
         <div class="stat stat-bad"><div class="num mono">${fmtMoney(totalExpenseReal)}</div><div class="lbl"><span class="lbl-icon">📤</span>Expense</div></div>` : ''}
         <div class="stat stat-cash"><div class="num mono">${fmtMoney(cashInHand + solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Cash in Hand</div></div>
@@ -2177,7 +2177,7 @@ async function renderDashboardTab(box){
       </div>
       <p class="config-note" style="margin-top:10px">રોકડ હાથમાં = રોકડ જમા − રોકડ ખર્ચ. બેંક બેલેન્સ = બાકીનું બધું (UPI/બેંક ટ્રાન્સફર/ચેક) જમા − ખર્ચ ભેગું.</p>
     </div>
-    ${hasSolar ? `<div class="card solar-card"><h3>☀️ Solar Fund</h3>
+    ${false && hasSolar ? `<div class="card solar-card"><h3>☀️ Solar Fund</h3>
       <div class="grid-stats" style="margin-bottom:10px;">
         <div class="stat stat-info"><div class="num mono">${fmtMoney(solarCash + solarBank)}</div><div class="lbl"><span class="lbl-icon">☀️</span>Solar Fund (અલગ)</div></div>
         <div class="stat stat-cash"><div class="num mono">${fmtMoney(solarCash)}</div><div class="lbl"><span class="lbl-icon">💵</span>Solar Cash</div></div>
