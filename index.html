@@ -348,6 +348,12 @@ tr:hover td{background:var(--paper-dark);}
 .floor-heading-center{justify-content:center; text-align:center; width:100%;}
 .flat-entry{display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--rule);}
 .flat-entry:last-child{border-bottom:none;}
+/* Compact lists: a multi-row entry shows only its first (title) row until
+   tapped; tap again to fold it. See the click handler "compact lists". */
+.flat-entry[style*="flex-direction:column"]:not(.open) > *:not(:first-child){display:none !important;}
+.flat-entry[style*="flex-direction:column"] > :first-child{cursor:pointer; position:relative; padding-right:18px;}
+.flat-entry[style*="flex-direction:column"] > :first-child::after{content:'▾'; position:absolute; right:0; top:50%; transform:translateY(-50%); color:var(--ink-soft); font-size:14px; transition:transform .15s;}
+.flat-entry[style*="flex-direction:column"].open > :first-child::after{transform:translateY(-50%) rotate(180deg);}
 .flat-chip{color:#fff; font-weight:800; padding:4px 12px; border:none; font-size:13px;}
 .flat-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto;}
 a{color:var(--maroon);}
@@ -1132,6 +1138,13 @@ function toggleWaSentPill(key, pillId){
    and then the group. Otherwise (no bills, or a browser that can't share
    files, e.g. desktop) it opens the old wa.me text link, now with the
    bill links added at the end so they still reach the group. */
+// compact lists: tap an entry's title row to show / hide the rest
+document.addEventListener('click', e=>{
+  if(e.target.closest('button, a, input, select, label, textarea')) return;
+  const entry = e.target.closest('.flat-entry[style*="flex-direction:column"]');
+  if(!entry || !entry.firstElementChild || !entry.firstElementChild.contains(e.target)) return;
+  entry.classList.toggle('open');
+});
 function openWaLink(event, link, key, pillId, billsEnc){
   event.preventDefault();
   const bills = decodeURIComponent(billsEnc || '').split('\n').filter(Boolean);
