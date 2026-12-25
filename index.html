@@ -805,6 +805,21 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
 .card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) > .accordion-header:first-child{margin:0; padding:6px 10px;}
 .card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) > .accordion-header:first-child h3{font-size:15px;}
 .card:has(> .accordion-header:first-child + .accordion-body[style*="none"]) .accordion-caret{width:24px; height:24px;}
+
+/* Compact phone layout: less empty space inside and between every box. */
+@media (max-width:600px){
+  .card{padding:10px 10px 12px; margin-bottom:10px;}
+  .card > h3, .card > .accordion-header:first-child{padding:6px 10px; margin:0 0 8px;}
+  .card > h3, .card > .accordion-header:first-child h3{font-size:16px;}
+  .card h3{margin-bottom:.35em;}
+  .grid-stats{gap:6px;}
+  .stat{padding:6px 5px;}
+  .flat-entry{padding:7px 0; gap:6px;}
+  .config-note{margin:4px 0;}
+  .form-row{gap:8px;}
+  .field label{margin-bottom:2px;}
+  details > summary{padding:4px 0 !important;}
+}
 </style>
 </head>
 <body>
