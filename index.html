@@ -4302,11 +4302,13 @@ function renderStatementView(box){
       </div>
     </div>
     <div class="card">
-      ${entries.length ? [...entries].reverse().map(e=>`<div class="flat-entry" style="flex-direction:column; align-items:stretch; gap:4px;">
+      ${entries.length ? [...entries].reverse().map(e=>`<div class="flat-entry" style="flex-direction: column; align-items:stretch; gap:2px;">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span style="flex:1 1 140px; min-width:0; font-weight:600;">${e.label}</span>
           <span class="mono" style="font-weight:800; font-size:15px; color:${e.credit?'#15803D':'var(--danger)'};">${e.credit?'+':'−'}${fmtMoney(e.amount)}</span>
         </div>
+        <!-- "flex-direction: column" (with a space) keeps Statement rows out of
+             the tap-to-fold compact lists, so the date always shows -->
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="config-note" style="margin:0;">${fmtDate(e.date)}</span>
           <span class="config-note" style="margin:0; margin-left:auto;">${fmtMoney(e.balanceBefore)} → <b style="color:var(--ink);">${fmtMoney(e.balanceAfter)}</b></span>
