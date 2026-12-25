@@ -832,6 +832,7 @@ input:focus, select:focus, textarea:focus{box-shadow:inset 0 2px 4px rgba(var(--
 .hero-banner .who button{min-height:30px !important; padding:4px 12px !important; font-size:13px;}
 .hero-banner .bell-wrap{font-size:20px !important;}
 @media (max-width:380px){ .hero-banner h1{font-size:16px !important;} .hero-banner .eyebrow{font-size:9px !important; padding:2px 8px !important;} }
+.hero-banner .hero-bell{position:relative; z-index:1; flex-shrink:0; margin-left:2px; font-size:24px !important;}
 </style>
 </head>
 <body>
@@ -1753,11 +1754,10 @@ function topbar(title){
     <div class="who">
       <span class="pill ${unlocked?'sold':'unsold'}">${unlocked?'Unlocked':'View Only'}</span>
       <div style="display:flex; align-items:center; gap:8px;">
-        ${notifEnabled() ? `<span class="bell-wrap" onclick="toggleNotifPanel(event)">🔔<span id="notif-badge" class="notif-badge">0</span>
-        </span>` : ''}
         ${unlocked ? `<button onclick="lockNow()">Lock</button>` : `<button class="primary" onclick="unlockOnly()">Unlock</button>`}
       </div>
     </div>
+    ${notifEnabled() ? `<span class="bell-wrap hero-bell" onclick="toggleNotifPanel(event)">🔔<span id="notif-badge" class="notif-badge">0</span></span>` : ''}
   </div>`;
 }
 async function unlockOnly(){
