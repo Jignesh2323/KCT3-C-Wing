@@ -4225,15 +4225,18 @@ async function renderStatementTab(box){
   const err = e1||e2||e3||e4;
   if(err){ box.innerHTML = `<div class="card"><div class="msg error">${friendlyDbError(err)}</div></div>`; return; }
   statementDataCache = {
-    collections: (collections || []).filter(c=>!isSolarCollection(c)),
-    expenses: (expenses || []).filter(e=>!isSolarExpense(e)),
-    transfers: (transfers || []).filter(t=>!isSolarTransfer(t)),
+    // Solar money is shown too (marked ☀️) so Cash/Bank match the real
+    // cash box and bank passbook — solar collections paid by bank
+    // transfer really are in the society bank account.
+    collections: collections || [],
+    expenses: expenses || [],
+    transfers: transfers || [],
     k3income: k3income || [],
   };
   renderStatementView(box);
 }
 function buildStatementEntries(view){
-  const d = statementDataCache;
+  let d = statementDataCache;
   if(!d) return [];
   // KIRAN 3 view is a full whole-complex ledger: each kiran3_income row
   // is a FULL (all-4-wings) income or expense amount -- C-Wing's share
@@ -4263,17 +4266,18 @@ function buildStatementEntries(view){
   const entries = [];
   const isCash = m => (m||'').toLowerCase() === 'cash';
   // Same exclusion Dashboard uses for real cash-flow figures.
-  const realExpenses = d.expenses.filter(e => e.category !== 'KIRAN 3 Society Expense');
+  const realExpenses = d.expenses.filter(e => e.category !== 'KIRAN 3 Society Expense' && !/direct to solar/i.test(e.mode||''));
+  d = {...d, collections: d.collections.filter(c=>!/direct to solar/i.test(c.mode||''))};
   if(view === 'cash'){
     d.collections.filter(c=>isCash(c.mode)).forEach(c => entries.push({date:c.collection_date, id:c.id, typeRank:1, amount:Number(c.amount||0), credit:true,
-      label:`ફ્લેટ ${c.flat_no} — ${c.purpose||'Cash'}`}));
+      label:`${isSolarCollection(c)?'☀️ ':''}ફ્લેટ ${c.flat_no} — ${c.purpose||'Cash'}`}));
     realExpenses.filter(e=>isCash(e.mode)).forEach(e => entries.push({date:e.expense_date, id:e.id, typeRank:2, amount:Number(e.amount||0), credit:false,
       label:`${e.category}${e.description?' — '+e.description:''}`}));
     d.transfers.forEach(t => entries.push({date:t.transfer_date, id:t.id, typeRank:3, amount:Number(t.amount||0), credit:false,
       label:`🏦 Bank માં Transfer${t.remarks?' — '+t.remarks:''}`}));
   } else if(view === 'bank'){
     d.collections.filter(c=>!isCash(c.mode)).forEach(c => entries.push({date:c.collection_date, id:c.id, typeRank:1, amount:Number(c.amount||0), credit:true,
-      label:`ફ્લેટ ${c.flat_no} — ${c.purpose||c.mode||''} (${c.mode||''})`}));
+      label:`${isSolarCollection(c)?'☀️ ':''}ફ્લેટ ${c.flat_no} — ${c.purpose||c.mode||''} (${c.mode||''})`}));
     realExpenses.filter(e=>!isCash(e.mode)).forEach(e => entries.push({date:e.expense_date, id:e.id, typeRank:2, amount:Number(e.amount||0), credit:false,
       label:`${e.category}${e.description?' — '+e.description:''} (${e.mode||''})`}));
     d.transfers.forEach(t => entries.push({date:t.transfer_date, id:t.id, typeRank:3, amount:Number(t.amount||0), credit:true,
