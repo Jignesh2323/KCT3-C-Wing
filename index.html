@@ -1252,14 +1252,13 @@ function openWaLink(event, link, key, pillId, billsEnc){
 }
 
 function flatBadgeColor(flatNo){
-  // golden-angle hue spacing spreads colors maximally around the wheel
-  // so adjacent flat numbers never land on similar-looking hues.
-  const n = Number(flatNo) || 0;
-  const hue = (n * 137.508) % 360;
-  const sat = 58 + (n % 3) * 8;   // 58/66/74 — small variation so even same-hue wraps differ
-  const light = 38 + (n % 2) * 6; // 38/44
-  return `hsl(${hue.toFixed(1)}, ${sat}%, ${light}%)`;
+  // Floor-wise colour: every flat on the same floor (101-104, 201-204 ...)
+  // gets the same colour everywhere in the app, so a floor is easy to spot.
+  const floor = Math.floor((Number(flatNo) || 0) / 100);
+  return FLOOR_COLORS[(floor + FLOOR_COLORS.length - 1) % FLOOR_COLORS.length];
 }
+const FLOOR_COLORS = ['#B91C1C','#C2410C','#A16207','#4D7C0F','#047857','#0F766E','#0369A1','#1D4ED8','#6D28D9','#A21CAF','#BE185D','#57534E','#7C2D12'];
+function flatOptionStyle(flatNo){ return `style="background:${flatBadgeColor(flatNo)}; color:#fff; font-weight:700;"`; }
 
 /* ---- Monthly Common Expense Split ---- */
 /* Solar money is a separate fund: collected from flats only to pay the solar
@@ -2791,7 +2790,7 @@ function populateCollectionFlatOptions(){
     .filter(Boolean)
     .sort((a,b)=>a.flat_no-b.flat_no);
   flatSel.innerHTML = options.length
-    ? options.map(f=>`<option value="${f.flat_no}">${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')
+    ? options.map(f=>`<option value="${f.flat_no}" ${flatOptionStyle(f.flat_no)}>${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')
     : `<option value="">Is round me koi bhi flat pending nahi hai</option>`;
 }
 function autofillCollectionAmount(){
@@ -3411,7 +3410,7 @@ async function renderVehiclesTab(box){
       <div class="accordion-body" id="acc_vehicles_body" style="display:none; margin-top:12px;">
       <div class="form-row">
         <div class="field"><label>Flat No</label>
-          <select id="v_flat">${(flats||[]).map(f=>`<option value="${f.flat_no}">${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')}</select>
+          <select id="v_flat">${(flats||[]).map(f=>`<option value="${f.flat_no}" ${flatOptionStyle(f.flat_no)}>${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Type</label><select id="v_type"><option>Two Wheeler</option><option>Four Wheeler</option></select></div>
         <div class="field"><label>Vehicle Number</label><input id="v_num" placeholder="GJ05XX0000"></div>
@@ -3613,7 +3612,7 @@ async function renderStickerLogTab(box){
       <div class="form-row">
         <div class="field"><label>Date</label><input id="s_date" type="date"></div>
         <div class="field"><label>Flat No</label>
-          <select id="s_flat" onchange="onStickerFlatChange()">${(flats||[]).map(f=>`<option value="${f.flat_no}">${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')}</select>
+          <select id="s_flat" onchange="onStickerFlatChange()">${(flats||[]).map(f=>`<option value="${f.flat_no}" ${flatOptionStyle(f.flat_no)}>${f.flat_no}${f.owner_name?' — '+f.owner_name:''}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Vehicle Number</label><select id="s_vnum" onchange="updateReasonOptions()"></select></div>
         <div class="field"><label>Reason</label>
