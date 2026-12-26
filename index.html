@@ -2877,6 +2877,7 @@ function collectionsRowsHtml(list, k3list){
           <span class="config-note" style="margin:0; color:${pc}; font-weight:700;">${c.mode} · ${c.purpose||''}</span>
           <span class="flat-actions" style="margin-left:auto;">
             ${link?`<a href="${link}" target="_blank" class="btn" style="text-decoration:none; display:inline-flex; align-items:center" onclick="return openWaLink(event,'${link}','${waKey}','${pillId}')">${WA_ICON}WhatsApp</a>${waSentPillHtml(waKey, pillId)}`:''}
+            <select onchange="changeCollectionMode(${c.id}, this)" title="Mode badlo" style="width:auto; padding:4px 6px; font-size:13px;">${['Cash','UPI','Bank Transfer','Cheque','Direct to Solar Co.'].map(m=>`<option${m===c.mode?' selected':''}>${m}</option>`).join('')}</select>
             <button class="danger" onclick="deleteRow('collections','id',${c.id})" title="Delete">🗑️</button>
           </span>
         </div>
@@ -4811,6 +4812,16 @@ function summarizeDeletedRow(table, row){
   if(table === 'sticker_log') return `Sticker Log — Flat ${row.flat_no||''} — ${row.vehicle_number||''}`;
   if(table === 'documents') return `Document — ${row.title||''}${row.doc_type?' ('+row.doc_type+')':''}${row.doc_date?' — '+fmtDate(row.doc_date):''}`;
   return table;
+}
+async function changeCollectionMode(id, sel){
+  const mode = sel.value;
+  if(!confirm(`આ entry નો mode "${mode}" કરવો છે?`)){ refreshTab(); return; }
+  await withPin(async ()=>{
+    const {error} = await sb.from('collections').update({mode}).eq('id', id);
+    if(error){ alert(friendlyDbError(error)); }
+    try{ localStorage.removeItem(DASH_CACHE_LOCKED_KEY); localStorage.removeItem(DASH_CACHE_UNLOCKED_KEY); }catch(_){}
+    refreshTab();
+  });
 }
 async function deleteRow(table, col, val, isString){
   await withPin(async ()=>{
