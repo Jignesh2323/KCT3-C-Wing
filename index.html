@@ -4812,6 +4812,38 @@ function summarizeDeletedRow(table, row){
   if(table === 'documents') return `Document — ${row.title||''}${row.doc_type?' ('+row.doc_type+')':''}${row.doc_date?' — '+fmtDate(row.doc_date):''}`;
   return table;
 }
+/* Phones ignore colours inside a native <select> list, so a flat dropdown
+   (its options carry flatOptionStyle) opens our own list instead, with each
+   flat in its floor colour. Picking one sets the select and fires "change". */
+function isFlatSelect(sel){ return sel && sel.tagName==='SELECT' && sel.options.length && /background:/.test(sel.options[sel.options.length-1].getAttribute('style')||''); }
+function openFlatPicker(sel){
+  document.getElementById('flat-picker')?.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'flat-picker';
+  wrap.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px;';
+  const items = [...sel.options].map((o,i)=>{
+    const st = o.getAttribute('style')||'';
+    const bg = (st.match(/background:([^;]+)/)||[])[1] || 'var(--paper-dark)';
+    const parts = o.textContent.split(' — ');
+    const chip = /background:/.test(st) ? `<span style="background:${bg}; color:#fff; font-weight:800; border-radius:8px; padding:4px 8px; min-width:46px; text-align:center;">${parts[0]}</span>` : '';
+    const rest = chip ? parts.slice(1).join(' — ') : o.textContent;
+    return `<div data-i="${i}" style="display:flex; align-items:center; gap:10px; padding:9px 10px; border-bottom:1px solid var(--line,#e5e7eb); cursor:pointer; border-left:5px solid ${bg}; ${i===sel.selectedIndex?'background:var(--maroon-soft,#eef);':''}">${chip}<span style="flex:1; font-size:14px;">${rest}</span></div>`;
+  }).join('');
+  wrap.innerHTML = `<div style="background:var(--white-card,#fff); color:var(--ink,#111); border-radius:14px; width:100%; max-width:460px; max-height:80vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,.4);">${items}</div>`;
+  wrap.addEventListener('click', e=>{
+    const it = e.target.closest('[data-i]');
+    if(it){ sel.selectedIndex = Number(it.dataset.i); sel.dispatchEvent(new Event('change', {bubbles:true})); sel.dispatchEvent(new Event('input', {bubbles:true})); }
+    wrap.remove();
+  });
+  document.body.appendChild(wrap);
+  wrap.querySelector(`[data-i="${sel.selectedIndex}"]`)?.scrollIntoView({block:'center'});
+}
+['mousedown','touchstart'].forEach(ev=>document.addEventListener(ev, e=>{
+  const sel = e.target.closest && e.target.closest('select');
+  if(!isFlatSelect(sel) || sel.disabled) return;
+  e.preventDefault(); sel.blur();
+  openFlatPicker(sel);
+}, {passive:false, capture:true}));
 async function changeCollectionMode(id, sel){
   const mode = sel.value;
   if(!confirm(`આ entry નો mode "${mode}" કરવો છે?`)){ refreshTab(); return; }
